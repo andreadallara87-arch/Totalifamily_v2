@@ -60,7 +60,8 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
     return { catsById, accById, balance, main, mainBal, startBal, items, checks, live, spend, prevSpend, parts, loans, interest, prevMonth, wallets }
   }, [accounts, categories, txs, settings, today, rules])
   // Quanto si può ancora spendere restando dentro il fido, con gli impegni già noti (pagina "Flusso di cassa").
-  const flow = useMemo(() => cashflow({ accounts, categories, txs, today, rules }).budget, [accounts, categories, txs, today, rules])
+  const skipped = settings?.skipped_forecasts
+  const flow = useMemo(() => cashflow({ accounts, categories, txs, today, rules, skipped }).budget, [accounts, categories, txs, today, rules, skipped])
   const liveCard = <LiveCard live={m.live} flow={wide ? null : flow} go={go} onLimit={onLimit} wide={wide} />
 
   const p = PERIODS.find((x) => x.id === period)

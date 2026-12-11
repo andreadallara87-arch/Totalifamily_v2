@@ -3,7 +3,7 @@ import Icon from '../components/Icon.jsx'
 import Money from '../components/Money.jsx'
 import CatChip from '../components/CatChip.jsx'
 import { daysBetween, ym } from '../lib/calc.js'
-import { cashflow, spendingSplit } from '../lib/cashflow.js'
+import { cashflow, skipAfterKey, skipMonthKey, spendingSplit } from '../lib/cashflow.js'
 import { addTransaction, deleteTransaction, updateAccount, updateTransaction } from '../lib/data.js'
 import { dayMonth, dayShort, euro, monthName, monthShort, monthYear } from '../lib/format.js'
 import { accountVisual } from '../lib/visual.js'
@@ -62,7 +62,7 @@ function AmountStepper({ value, onChange, label, step = 50 }) {
   )
 }
 
-export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, onAccountSaved, onNew }) {
+export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, onAccountSaved, onNew, onSkipped }) {
   const { accounts, categories, txs } = data
   const [month, setMonth] = useState(ym(today))
   const [more, setMore] = useState(false)
@@ -89,7 +89,8 @@ export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, 
   })
   // Solo impegni già certi, tranne le ricariche dei borsellini (media degli ultimi mesi). Il fido è un limite che non si supera.
   const rules = data.recurring
-  const r = useMemo(() => cashflow({ accounts, categories, txs, today, payments: pay, wallets: wal, rules }), [accounts, categories, txs, today, pay, wal, rules])
+  const skipped = data.settings?.skipped_forecasts
+  const r = useMemo(() => cashflow({ accounts, categories, txs, today, payments: pay, wallets: wal, rules, skipped }), [accounts, categories, txs, today, pay, wal, rules, skipped])
   const catsById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
 
@@ -208,6 +209,26 @@ export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, 
       onDeleted(full)
     } catch (e) {
       setPayErr({ key, text: `Non sono riuscito a toglierlo: ${e?.message || 'errore sconosciuto'}. Riprova.` })
+    }
+    setSaving(null)
+  }
+  // Previsione "come l'ultima volta" che non arriva: solo quel mese, oppure tutte finché non ne arriva una nuova.
+  // Non vale per quelle di una regola ricorrente: la regola inserirebbe comunque il movimento (si cambia in Ricorrenti).
+  const skippable = (it) => !!onSkipped && it.source === 'ricorrente' && !!it.pattern && !it.hasRule
+  async function skipItem(it, all) {
+    const key = `i|${itemKey(it)}`
+    if (saving) return
+    setSaving(key); setPayErr(null)
+    try {
+      const k = all ? skipAfterKey(it.pattern, it.last) : skipMonthKey(it.pattern, it.month)
+      // Le chiavi dei mesi passati non servono più.
+      const keep = (skipped || []).filter((x) => !/\|\d{4}-\d{2}$/.test(x) || x.slice(-7) >= ym(today))
+      await onSkipped([...new Set([...keep, k])], all
+        ? `${it.label}: tolta dalle previsioni. Torna da sola se arriva di nuovo.`
+        : `${it.label}: tolta da ${mLabel(it.month)}.`)
+      setEdit(null)
+    } catch (e) {
+      setPayErr({ key, text: `Non sono riuscito a toglierla: ${e?.message || 'errore sconosciuto'}. Riprova.` })
     }
     setSaving(null)
   }
@@ -452,7 +473,9 @@ export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, 
                   <div className="fl-acts">
                     <button type="button" className="btn small" disabled={busy || edit.amount <= 0 || Math.abs(edit.amount - it.amount) < 0.005} onClick={() => saveItem(it, edit.amount)}><Icon name="check" size={16} />{busy ? 'Salvo…' : `Salva ${round(edit.amount)}`}</button>
                     {it.txId && <button type="button" className="lnk" disabled={busy} onClick={() => removeItem(it)}>{it.oneOff ? 'Togli questa una tantum' : 'Togli, torna alla previsione'}</button>}
-                    <button type="button" className="lnk" disabled={busy} onClick={() => { setPayErr(null); setEdit(null) }}>Annulla</button>
+                    {skippable(it) && <button type="button" className="lnk" disabled={busy} onClick={() => skipItem(it, false)}>Non arriva a {mLabel(it.month)}</button>}
+                    {skippable(it) && <button type="button" className="lnk" disabled={busy} onClick={() => skipItem(it, true)}>Non arriva più</button>}
+                    <button type="button" className="lnk" disabled={busy} onClick={() => { setPayErr(null); setEdit(null) }}>Chiudi</button>
                   </div>
                   {payErr?.key === `i|${key}` && <div className="mv-hint err" role="alert" style={{ marginTop: 6, padding: 0 }}><Icon name="alert" size={15} /><span>{payErr.text}</span></div>}
                 </div>

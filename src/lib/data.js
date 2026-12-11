@@ -125,6 +125,14 @@ export async function saveHomeLayout(layout) {
   return true
 }
 
+/** Salva le previsioni del flusso di cassa che non arriveranno (vedi `skipMonthKey` e `skipAfterKey` in cashflow.js). */
+export async function saveSkippedForecasts(list) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+  const { error } = await supabase.from('user_settings').upsert({ owner: user.id, skipped_forecasts: list, updated_at: new Date().toISOString() })
+  if (error) throw error
+}
+
 /** Salva il limite al mese delle spese vive. */
 export async function saveSpendingLimit(value) {
   const { data: { user } } = await supabase.auth.getUser()
