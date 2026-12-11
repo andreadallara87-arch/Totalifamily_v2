@@ -135,7 +135,7 @@ function ImportReport({ imp }) {
   )
 }
 
-export function CategoriesCard({ data, onCategorySaved, onCategoryDeleted }) {
+function CategoriesCard({ data, onCategorySaved, onCategoryDeleted }) {
   const [kind, setKind] = useState('spesa')
   const [ed, setEd] = useState(null)
   const { categories, txs } = data
@@ -193,14 +193,17 @@ export function CategoriesCard({ data, onCategorySaved, onCategoryDeleted }) {
   )
 }
 
-export default function Impostazioni({ data, session, look, setLook }) {
+export default function Impostazioni({ data, session, look, setLook, onCategorySaved, onCategoryDeleted }) {
   const email = session?.user?.email
   return (
-    <div className="grid g-set">
-      <section className="card pad">
-        <h2 className="h" style={{ marginBottom: 8 }}>Aspetto</h2>
-        <AppearancePicker look={look} setLook={setLook} />
-      </section>
+    <div className="grid g-row2">
+      <CategoriesCard data={data} onCategorySaved={onCategorySaved} onCategoryDeleted={onCategoryDeleted} />
+      <div className="rc-col">
+        <section className="card pad">
+          <h2 className="h" style={{ marginBottom: 8 }}>Aspetto</h2>
+          <AppearancePicker look={look} setLook={setLook} />
+        </section>
+      </div>
       <section className="card pad">
         <h2 className="h">Accesso</h2>
         <div className="sb" style={{ marginBottom: 12 }}>{email}</div>

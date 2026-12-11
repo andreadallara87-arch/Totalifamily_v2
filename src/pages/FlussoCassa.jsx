@@ -15,7 +15,10 @@ function viewFromHash() {
   return VIEWS.some(([id]) => id === v) ? v : 'previsione'
 }
 
-/** Sul telefono Flusso di cassa ha due viste: la previsione e i movimenti ricorrenti che la alimentano. */
+/**
+ * Flusso di cassa: la previsione (quanto puoi spendere, cosa ti passano le carte, cosa esce dal conto)
+ * e i movimenti ricorrenti che la alimentano. Il "mese per mese" sta in Andamento.
+ */
 export default function FlussoCassa({ onRuleSaved, onRuleDeleted, onIgnored, ...props }) {
   const [view, setView] = useState(viewFromHash)
   useEffect(() => {
@@ -31,7 +34,7 @@ export default function FlussoCassa({ onRuleSaved, onRuleDeleted, onIgnored, ...
           <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'seg on' : 'seg'} onClick={() => pick(id)}>{l}</button>
         ))}
       </div>
-      {view === 'previsione' && <Flusso {...props} />}
+      {view === 'previsione' && <Flusso {...props} show="hero next cards" nextFirst />}
       {view === 'ricorrenti' && <Ricorrenti data={props.data} today={props.today} onRuleSaved={onRuleSaved} onRuleDeleted={onRuleDeleted} onIgnored={onIgnored} />}
     </>
   )

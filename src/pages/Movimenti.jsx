@@ -8,6 +8,7 @@ import useWide from '../lib/useWide.js'
 import { addMonths, rootCategory, ym } from '../lib/calc.js'
 import { dayLong, euro } from '../lib/format.js'
 import { accountVisual, kindVisual } from '../lib/visual.js'
+import AccountHeader from '../components/AccountHeader.jsx'
 import { KINDS, PERIODS, activeCount, applyFilters, byMonth, emptyFilters, filtersFromQuery, periodRange, summarize } from '../lib/filters.js'
 
 const queryOf = () => window.location.hash.split('?')[1] || ''
@@ -119,7 +120,7 @@ function FilterPanel({ f, set, accounts, categories, minMonth, maxMonth, today }
   )
 }
 
-export default function Movimenti({ data, today, onEdit }) {
+export default function Movimenti({ data, today, onEdit, accountHeader = false, onEditCard }) {
   const wide = useWide()
   const { accounts, categories, txs } = data
   const [f, setF] = useState(() => filtersFromQuery(queryOf(), today))
@@ -252,8 +253,13 @@ export default function Movimenti({ data, today, onEdit }) {
     </section>
   )
 
+  const one = accountHeader && f.accounts.length === 1 ? accById.get(f.accounts[0]) : null
+  const head = one ? <AccountHeader account={one} data={data} today={today} onEditCard={onEditCard} /> : null
+
   if (wide) {
     return (
+      <>
+      {head}
       <div className="grid g-mov">
         <aside className="card pad fside">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -264,10 +270,12 @@ export default function Movimenti({ data, today, onEdit }) {
         </aside>
         {list}
       </div>
+      </>
     )
   }
   return (
     <>
+      {head}
       {list}
       {sheet && createPortal(
         <div className="ce-wrap" role="dialog" aria-modal="true" aria-label="Filtri">

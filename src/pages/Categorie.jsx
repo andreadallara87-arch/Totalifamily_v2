@@ -201,7 +201,7 @@ export default function Categorie({ data, today, onEdit }) {
       ) : wide ? (
         <div className="grid g-cat">
           <section className="card pad">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}><h2 className="h">Categorie</h2><a className="lnk" href="#/spese?vista=gestione">Crea o modifica categorie</a></div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}><h2 className="h">Categorie</h2><a className="lnk" href="#/impostazioni">Crea o modifica categorie</a></div>
             {rows}
           </section>
           {sel && (
@@ -219,7 +219,7 @@ export default function Categorie({ data, today, onEdit }) {
           )}
         </div>
       ) : (
-        <section className="card pad">{rows}<a className="lnk" href="#/spese?vista=gestione" style={{ display: 'block', textAlign: 'center', marginTop: 14 }}>Crea o modifica categorie</a></section>
+        <section className="card pad">{rows}<a className="lnk" href="#/impostazioni" style={{ display: 'block', textAlign: 'center', marginTop: 14 }}>Crea o modifica categorie</a></section>
       )}
     </>
   )

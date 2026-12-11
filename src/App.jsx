@@ -3,9 +3,9 @@ import Icon from './components/Icon.jsx'
 import Home from './pages/Home.jsx'
 import Movimenti from './pages/Movimenti.jsx'
 import FlussoCassa from './pages/FlussoCassa.jsx'
-import Spese from './pages/Spese.jsx'
-import Patrimonio from './pages/Patrimonio.jsx'
-import Impostazioni, { AppearancePicker } from './pages/Impostazioni.jsx'
+import AndamentoPage from './pages/AndamentoPage.jsx'
+import AccountsNav from './components/AccountsNav.jsx'
+import Impostazioni from './pages/Impostazioni.jsx'
 import Login from './pages/Login.jsx'
 import Lock from './pages/Lock.jsx'
 import NewMovement from './components/NewMovement.jsx'
@@ -20,26 +20,22 @@ import { upsertCategory } from './lib/categories.js'
 import { dayLong } from './lib/format.js'
 import { shouldLock } from './lib/lock.js'
 
-// Ogni cosa in un posto solo, uguale su computer e telefono:
-// Home (riassunti), Movimenti, Flusso di cassa (previsione e ricorrenti), Spese (mese per mese, per categoria,
-// modifica categorie), Patrimonio, Impostazioni.
-// Sul computer sono tutte nel menu a sinistra, con le viste interne sotto la loro sezione.
-// Sul telefono la barra ha Home, Flusso, +, Spese e "Altro" (Movimenti, Patrimonio, Impostazioni).
+// Quattro sezioni (Home, Movimenti, Flusso di cassa, Andamento), uguali su computer e telefono.
+// Sul computer, sotto le sezioni, i conti sempre a vista con il saldo: toccandone uno si aprono i suoi movimenti.
+// Sul telefono i conti scorrono in cima alla Home. Impostazioni dalla propria iniziale.
 const PAGES = [
-  { id: 'home', label: 'Home', icon: 'home', tab: true },
+  { id: 'home', label: 'Home', icon: 'home' },
   { id: 'movimenti', label: 'Movimenti', icon: 'list' },
-  { id: 'flusso', label: 'Flusso di cassa', short: 'Flusso', icon: 'trend', tab: true, subs: [['ricorrenti', 'Ricorrenti']] },
-  { id: 'spese', label: 'Spese', icon: 'pie', tab: true, subs: [['categorie', 'Per categoria'], ['gestione', 'Modifica categorie']] },
-  { id: 'patrimonio', label: 'Patrimonio', icon: 'bank' },
-  { id: 'impostazioni', label: 'Impostazioni', icon: 'settings' },
+  { id: 'flusso', label: 'Flusso di cassa', short: 'Flusso', icon: 'calendar' },
+  { id: 'andamento', label: 'Andamento', icon: 'bars' },
+  { id: 'impostazioni', label: 'Impostazioni', icon: 'settings', hidden: true },
 ]
-const TABS = PAGES.filter((p) => p.tab)
-const MORE = PAGES.filter((p) => !p.tab)
-const MORE_SUB = { movimenti: 'tutti, con filtri e ricerca', patrimonio: 'patrimonio netto, beni e debiti', impostazioni: 'aspetto, Face ID, password' }
-const TITLES = { movimenti: 'Movimenti', flusso: 'Flusso di cassa', spese: 'Spese', patrimonio: 'Situazione patrimoniale', impostazioni: 'Impostazioni' }
+const NAV = PAGES.filter((p) => !p.hidden)
+const TITLES = { movimenti: 'Movimenti', flusso: 'Flusso di cassa', andamento: 'Andamento', impostazioni: 'Impostazioni' }
 // Vecchi indirizzi: portano alla sezione nuova.
-const ALIASES = { andamento: 'spese', categorie: 'spese', conti: 'patrimonio', ricorrenti: 'flusso' }
-const vistaFromHash = () => new URLSearchParams(window.location.hash.split('?')[1] || '').get('vista')
+const ALIASES = { spese: 'andamento', categorie: 'andamento', conti: 'andamento', patrimonio: 'andamento', ricorrenti: 'flusso' }
+const VIEWS = ['vive', 'categorie', 'flussi', 'patrimonio']
+const queryOfHash = (h) => new URLSearchParams(h.split('?')[1] || '')
 const hrefOf = (id) => (id === 'home' ? '#/' : `#/${id}`)
 
 const routeFromHash = () => {
@@ -59,10 +55,9 @@ export default function App() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [page, setPage] = useState(routeFromHash())
-  const [vista, setVista] = useState(vistaFromHash())
-  const [more, setMore] = useState(false)
+  const [hash, setHash] = useState(window.location.hash)
   const [look, setLookState] = useState(readLocal())
-  const [sheet, setSheet] = useState(false)
+  const [q, setQ] = useState('')
   const [toast, setToast] = useState(null)
   const [entry, setEntry] = useState(null)
   const [cardEd, setCardEd] = useState(null)
@@ -92,7 +87,7 @@ export default function App() {
       }
     }
     document.addEventListener('visibilitychange', onVis)
-    const onHash = () => { setPage(routeFromHash()); setVista(vistaFromHash()); setMore(false) }
+    const onHash = () => { setPage(routeFromHash()); setHash(window.location.hash) }
     // Il tasto "indietro" del telefono chiude la schermata del nuovo movimento invece di uscire dall'app.
     const onPop = () => setEntry(null)
     window.addEventListener('hashchange', onHash)
@@ -122,7 +117,7 @@ export default function App() {
     })
   }, [])
 
-  const go = (id) => { window.location.hash = id === 'home' ? '/' : `/${id}`; setSheet(false); window.scrollTo(0, 0) }
+  const go = (id) => { window.location.hash = id === 'home' ? '/' : `/${id}`; window.scrollTo(0, 0) }
   const showToast = (text, action = null) => {
     setToast({ text, action })
     clearTimeout(toastTimer.current)
@@ -130,7 +125,6 @@ export default function App() {
   }
   const openEntry = (next) => {
     if (!data || entry) return
-    setSheet(false)
     setEntry(next)
     window.history.pushState({ nuovo: true }, '')
   }
@@ -246,12 +240,21 @@ export default function App() {
   let content
   if (error) content = <section className="card pad"><h2 className="h">Non riesco a leggere i dati</h2><div className="sb">{error}</div></section>
   else if (!data) content = <section className="card pad"><div className="sb">Carico i tuoi dati…</div></section>
-  else if (page === 'movimenti') content = <Movimenti data={data} today={today} onEdit={openEdit} />
+  else if (page === 'movimenti') content = <Movimenti data={data} today={today} onEdit={openEdit} accountHeader onEditCard={setCardEd} />
   else if (page === 'flusso') content = <FlussoCassa data={data} today={today} onTxSaved={onTxSaved} onDeleted={onDeleted} onEditCard={setCardEd} onAccountSaved={onAccountSaved} onNew={openNew} onSkipped={onSkipped} onRuleSaved={onRuleSaved} onRuleDeleted={onRuleDeleted} onIgnored={onIgnored} />
-  else if (page === 'spese') content = <Spese data={data} today={today} go={go} onEdit={openEdit} onAssets={onAssets} showToast={showToast} onLimit={onLimit} onCategorySaved={onCategorySaved} onCategoryDeleted={onCategoryDeleted} />
-  else if (page === 'patrimonio') content = <Patrimonio data={data} today={today} go={go} onAssets={onAssets} showToast={showToast} onEditCard={setCardEd} />
-  else if (page === 'impostazioni') content = <Impostazioni data={data} session={session} look={look} setLook={setLook} />
+  else if (page === 'andamento') content = <AndamentoPage views={VIEWS} data={data} today={today} go={go} onEdit={openEdit} onAssets={onAssets} showToast={showToast} onLimit={onLimit} onTxSaved={onTxSaved} onDeleted={onDeleted} onEditCard={setCardEd} />
+  else if (page === 'impostazioni') content = <Impostazioni data={data} session={session} look={look} setLook={setLook} onCategorySaved={onCategorySaved} onCategoryDeleted={onCategoryDeleted} />
   else content = <Home data={data} today={today} go={go} onNew={openNew} onEdit={openEdit} onConfirm={confirmCheck} onLimit={onLimit} layout={normalizeLayout(data.settings?.home_layout ?? readLocalLayout())} onLayout={onHomeLayout} />
+  // Conto evidenziato a sinistra: quello di cui si stanno guardando i movimenti.
+  const qs = queryOfHash(hash)
+  const oneAcc = page === 'movimenti' && qs.get('conto') && !qs.get('conto').includes(',') ? qs.get('conto') : null
+  const netOn = page === 'andamento' && qs.get('vista') === 'patrimonio'
+  const search = (e) => {
+    e.preventDefault()
+    if (!q.trim()) return
+    window.location.hash = `/movimenti?periodo=tutto&q=${encodeURIComponent(q.trim())}`
+    window.scrollTo(0, 0)
+  }
 
   return (
     <>
@@ -259,24 +262,16 @@ export default function App() {
       <div className="shell">
         <aside className="card side">
           <div className="brand"><div className="logo">T</div><div style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.01em' }}>Totalifamily</div></div>
-          {PAGES.map((p) => (
-            <div key={p.id}>
-              <a className={`navi${page === p.id && !(p.subs || []).some(([v]) => v === vista) ? ' on' : ''}`} href={hrefOf(p.id)} aria-current={page === p.id ? 'page' : undefined}>
+          {NAV.map((p) => {
+            const on = page === p.id && !(p.id === 'movimenti' && oneAcc)
+            return (
+              <a key={p.id} className={`navi${on ? ' on' : ''}`} href={hrefOf(p.id)} aria-current={on ? 'page' : undefined}>
                 <Icon name={p.icon} />{p.label}
               </a>
-              {(p.subs || []).map(([v, l]) => (
-                <a key={v} className={`navi sub${page === p.id && vista === v ? ' on' : ''}`} href={`#/${p.id}?vista=${v}`}>{l}</a>
-              ))}
-            </div>
-          ))}
+            )
+          })}
+          {data && <AccountsNav data={data} today={today} active={oneAcc} netOn={netOn} />}
           <div style={{ flex: 1 }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 8px 4px' }}>
-            <div className="avatar">{initial}</div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, lineHeight: '18px' }}>{name || 'Il mio account'}</div>
-              <div className="sb">{session.user.email}</div>
-            </div>
-          </div>
         </aside>
 
         <main className="main">
@@ -285,29 +280,21 @@ export default function App() {
               <h1>{page === 'home' ? `${greeting()}${name ? `, ${name}` : ''}` : TITLES[page]}</h1>
               <div className="mute" style={{ fontSize: 14, lineHeight: '20px' }}>{dayLong(today)}</div>
             </div>
-            <div className="card" style={{ height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px' }}>
-              <button type="button" className={`seg${look.theme === 'scuro' ? ' on' : ''}`} style={{ width: 34, height: 32, borderRadius: 16, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Tema scuro" aria-pressed={look.theme === 'scuro'} onClick={() => setLook({ theme: 'scuro' })}><Icon name="moon" size={18} /></button>
-              <button type="button" className={`seg${look.theme === 'chiaro' ? ' on' : ''}`} style={{ width: 34, height: 32, borderRadius: 16, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Tema chiaro" aria-pressed={look.theme === 'chiaro'} onClick={() => setLook({ theme: 'chiaro' })}><Icon name="sun" size={18} /></button>
-              <div style={{ position: 'relative' }}>
-                <button type="button" className="seg" style={{ height: 32, borderRadius: 16, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px' }} aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
-                  <span className="palette-dot" />Colore
-                </button>
-                {sheet && <div className="sheet"><AppearancePicker look={look} setLook={setLook} /></div>}
-              </div>
-            </div>
+            <form className="top-search" role="search" onSubmit={search}>
+              <Icon name="search" size={18} />
+              <input type="search" placeholder="Cerca un movimento" aria-label="Cerca un movimento" value={q} onChange={(e) => setQ(e.target.value)} />
+            </form>
             <button type="button" className="btn" style={{ height: 44, borderRadius: 22, padding: '0 20px 0 14px' }} disabled={!data} onClick={() => openNew('spesa')}><Icon name="plus" />Nuovo movimento</button>
+            <a className={`avatar top-me${page === 'impostazioni' ? ' on' : ''}`} href="#/impostazioni" aria-label="Impostazioni" title="Impostazioni">{initial}</a>
           </header>
 
           <header className="mtop">
+            <a className="avatar" href="#/impostazioni" aria-label="Impostazioni" title="Impostazioni" style={{ width: 40, height: 40, textDecoration: 'none' }}>{initial}</a>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--mute)' }}>{dayLong(today)}</div>
               <div style={{ fontSize: 17, lineHeight: '22px', fontWeight: 700 }}>{page === 'home' ? `Ciao${name ? `, ${name}` : ''}` : TITLES[page]}</div>
             </div>
-            <button type="button" className="hb" aria-label={look.theme === 'scuro' ? 'Passa al tema chiaro' : 'Passa al tema scuro'} onClick={() => setLook({ theme: look.theme === 'scuro' ? 'chiaro' : 'scuro' })}>
-              <Icon name={look.theme === 'scuro' ? 'sun' : 'moon'} />
-            </button>
-            <button type="button" className="hb" aria-label="Scegli il colore" aria-expanded={sheet} onClick={() => setSheet(!sheet)}><span className="palette-dot" /></button>
-            {sheet && <div className="sheet mob-sheet"><div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Aspetto</div><AppearancePicker look={look} setLook={setLook} /></div>}
+            {page !== 'movimenti' && <a className="hb" href="#/movimenti" aria-label="Cerca un movimento"><Icon name="search" /></a>}
           </header>
 
           {content}
@@ -315,29 +302,14 @@ export default function App() {
       </div>
 
       <nav className="tabbar" aria-label="Sezioni">
-        {TABS.slice(0, 2).map((p) => (
-          <a key={p.id} className={`tab${page === p.id && !more ? ' on' : ''}`} href={hrefOf(p.id)}><Icon name={p.icon} />{p.short || p.label}</a>
+        {NAV.slice(0, 2).map((p) => (
+          <a key={p.id} className={`tab${page === p.id ? ' on' : ''}`} href={hrefOf(p.id)}><Icon name={p.icon} />{p.short || p.label}</a>
         ))}
         <button type="button" className="fab" aria-label="Nuovo movimento" disabled={!data} onClick={() => openNew('spesa')}><Icon name="plus" size={24} style={{ strokeWidth: 2.4 }} /></button>
-        {TABS.slice(2).map((p) => (
-          <a key={p.id} className={`tab${page === p.id && !more ? ' on' : ''}`} href={hrefOf(p.id)}><Icon name={p.icon} />{p.short || p.label}</a>
+        {NAV.slice(2).map((p) => (
+          <a key={p.id} className={`tab${page === p.id ? ' on' : ''}`} href={hrefOf(p.id)}><Icon name={p.icon} />{p.short || p.label}</a>
         ))}
-        <button type="button" className={`tab${more || MORE.some((p) => p.id === page) ? ' on' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}><Icon name="more" />Altro</button>
       </nav>
-      {more && (
-        <>
-          <div className="more-veil" onClick={() => setMore(false)} />
-          <div className="more-sheet" role="dialog" aria-label="Altre sezioni">
-            {MORE.map((p) => (
-              <a key={p.id} className={`row tap${page === p.id ? ' on' : ''}`} href={hrefOf(p.id)} onClick={() => { setMore(false); window.scrollTo(0, 0) }}>
-                <div className="chip c-blu"><Icon name={p.icon} /></div>
-                <div className="txt"><div className="nm">{p.label}</div><div className="sb">{MORE_SUB[p.id]}</div></div>
-                <Icon name="right" size={18} style={{ color: 'var(--mute)', flex: 'none' }} />
-              </a>
-            ))}
-          </div>
-        </>
-      )}
       {entry && data && <NewMovement key={entry.tx?.id || 'nuovo'} data={data} today={today} initialKind={entry.kind} tx={entry.tx} preset={entry.preset} onClose={closeNew} onSaved={onSaved} onDeleted={onDeleted} onCategorySaved={onCategorySaved} />}
       {cardEd && data && <CardSettings key={cardEd.id} account={cardEd} onClose={() => setCardEd(null)} onSaved={onAccountSaved} />}
       {toast && (

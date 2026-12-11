@@ -190,9 +190,7 @@ export default function Andamento({ data, today, go, onAssets, showToast, onLimi
   const points = worth.map((p) => ({ key: p.key, value: p.net, label: p.key === 'start' ? `Fine ${monthName(mNum(p.month))}` : p.month === ym(today) ? 'Oggi' : `Fine ${monthName(mNum(p.month))}`, short: p.key === 'start' ? 'inizio' : monthShort(mNum(p.month)) }))
 
   if (part === 'vive') return <LiveTrend data={data} today={today} months={months} sel={sel} setSel={setSel} linkMov={linkMov} onLimit={onLimit} />
-  if (part === 'worth') return (
-    <>
-      <div className="grid g-worth">
+  const worthCard = (
         <section className="card pad">
           <h2 className="h">Patrimonio netto</h2>
           <div className="sb">{assets.length ? 'I tuoi beni e quello che hai sui conti, meno quello che devi (mutuo, prestiti, carte, fido usato).' : "Quello che hai sui conti meno quello che devi (mutuo, prestiti, carte, fido usato). Aggiungi qui sotto il valore della casa."}</div>
@@ -209,6 +207,12 @@ export default function Andamento({ data, today, go, onAssets, showToast, onLimi
           <div className="sb" style={{ marginTop: 12 }}>Ogni mese il patrimonio sale o scende di quanto ti è rimasto (entrate meno spese).</div>
           <Assets assets={assets} onAssets={onAssets} showToast={showToast} />
         </section>
+  )
+  if (part === 'worthOnly') return worthCard
+  if (part === 'worth') return (
+    <>
+      <div className="grid g-worth">
+        {worthCard}
         <section className="card pad">
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
             <h2 className="h">Debiti</h2>
@@ -294,7 +298,7 @@ export default function Andamento({ data, today, go, onAssets, showToast, onLimi
             )}
             <div className="an-links">
               <button type="button" className="btn small ghost" onClick={() => linkMov(`mese=${m}`)}><Icon name="list" size={18} />Movimenti del mese</button>
-              <a className="btn small ghost" href="#/spese?vista=categorie"><Icon name="pie" size={18} />Per categoria</a>
+              <a className="btn small ghost" href="#/andamento?vista=categorie"><Icon name="pie" size={18} />Per categoria</a>
             </div>
           </div>
         </div>

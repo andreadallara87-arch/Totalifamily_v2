@@ -3,16 +3,17 @@ import PhoneHome from '../components/PhoneHome.jsx'
 import useWide from '../lib/useWide.js'
 import Icon from '../components/Icon.jsx'
 import Money from '../components/Money.jsx'
-import { DONUT_COLORS } from '../components/Donut.jsx'
+import Donut, { DONUT_COLORS } from '../components/Donut.jsx'
 import BalanceChart from '../components/BalanceChart.jsx'
 import CatChip from '../components/CatChip.jsx'
 import LiveCard from '../components/LiveCard.jsx'
+import RecentCard from '../components/RecentCard.jsx'
+import ChecksCard from '../components/ChecksCard.jsx'
 import { liveMonth, spendingLimit } from '../lib/vive.js'
-import { addDays, addMonths, balancesAt, dailySeries, fromCents, lastDayOfMonth, loanEnd, rootCategory, spendingByCategory, upcoming, ym } from '../lib/calc.js'
+import { addDays, addMonths, balancesAt, dailySeries, fromCents, lastDayOfMonth, loanEnd, rootCategory, spendingByCategory, ym } from '../lib/calc.js'
 import { cashflow } from '../lib/cashflow.js'
-import { ruleItems } from '../lib/recurring.js'
-import { euro, monthName, monthShortYear, relativeDay, dayMonth } from '../lib/format.js'
-import { accountSubtitle, accountVisual, kindVisual } from '../lib/visual.js'
+import { euro, monthName, relativeDay, dayMonth } from '../lib/format.js'
+import { accountVisual } from '../lib/visual.js'
 
 const PERIODS = [
   { id: 'settimana', label: 'Settimana', short: '7 g', days: 7 },
@@ -21,6 +22,11 @@ const PERIODS = [
   { id: 'anno', label: 'Anno', short: 'Anno', days: 365 },
 ]
 
+/**
+ * Home: in alto tre cifre (quanto puoi spendere, spese vive, conto principale), poi il grafico del saldo
+ * con quello che arriva sul conto, gli ultimi movimenti e dove vanno le spese.
+ * Sul telefono, in cima, i conti da scorrere col dito; i riquadri si spostano e si tolgono (tenendo premuto).
+ */
 export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimit, layout, onLayout }) {
   const [period, setPeriod] = useState('mese')
   const wide = useWide()
@@ -37,9 +43,6 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
     const prevMonth = addMonths(month, -1)
     const prevEnd = `${prevMonth}-${String(lastDayOfMonth(prevMonth)).padStart(2, '0')}`
     const startBal = main ? fromCents(balancesAt([main], txs, prevEnd).get(main.id)) : 0
-    // Già inseriti con data futura, rate automatiche e movimenti ricorrenti con importo fisso.
-    const items = [...upcoming({ accounts, txs, today }), ...ruleItems(rules, txs, today, addDays(today, 31))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    const checks = txs.filter((t) => t.to_check && t.date <= today)
     const day = Number(today.slice(8, 10))
     // Spese vive: senza la categoria Costi finanziari (interessi, commissioni, bolli).
     const live = liveMonth({ txs, categories, today, limit: spendingLimit(settings) })
@@ -54,15 +57,16 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
       const residual = -balance(a.id)
       return { ...a, residual, end: loanEnd(residual, a.tan, a.instalment, today)?.end }
     })
-    const prevFrom = `${prevMonth}-01`
-    const interest = txs.filter((t) => t.kind === 'spesa' && t.date >= prevFrom && t.date <= prevEnd && accById.get(t.account_id)?.kind === 'finanziamento').reduce((s, t) => s + t.amount, 0)
     const wallets = accounts.filter((a) => a.kind !== 'finanziamento' && !a.archived)
-    return { catsById, accById, balance, main, mainBal, startBal, items, checks, live, spend, prevSpend, parts, loans, interest, prevMonth, wallets }
-  }, [accounts, categories, txs, settings, today, rules])
+    return { catsById, accById, balance, main, mainBal, startBal, live, spend, prevSpend, parts, loans, prevMonth, wallets }
+  }, [accounts, categories, txs, settings, today])
   // Quanto si può ancora spendere restando dentro il fido, con gli impegni già noti (pagina "Flusso di cassa").
   const skipped = settings?.skipped_forecasts
-  const flow = useMemo(() => cashflow({ accounts, categories, txs, today, rules, skipped }).budget, [accounts, categories, txs, today, rules, skipped])
-  const liveCard = <LiveCard live={m.live} flow={wide ? null : flow} go={go} onLimit={onLimit} wide={wide} />
+  const cf = useMemo(() => cashflow({ accounts, categories, txs, today, rules, skipped }), [accounts, categories, txs, today, rules, skipped])
+  const flow = cf.budget
+  // Gli stessi "prossimi movimenti sul conto" della pagina Flusso di cassa (carte comprese), nei prossimi 30 giorni.
+  const next = cf.items.filter((it) => it.date <= addDays(today, 30))
+  const liveCard = <LiveCard live={m.live} flow={null} go={go} onLimit={onLimit} wide={false} />
 
   const p = PERIODS.find((x) => x.id === period)
   const series = useMemo(() => (m.main ? dailySeries(m.main, txs, addDays(today, -p.days), today) : []), [m.main, txs, today, p.days])
@@ -72,62 +76,10 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
   const used = overdraft > 0 ? Math.min(1, Math.max(0, -m.mainBal / overdraft)) : 0
   const diff = m.mainBal - m.startBal
 
-  const itemLabel = (it) => {
-    if (it.source === 'rata' || it.source === 'ricorrente') return it.note
-    const c = it.category_id && m.catsById.get(it.category_id)
-    if (it.kind === 'giroconto') return `Giroconto verso ${m.accById.get(it.to_account_id)?.name || 'conto'}`
-    return it.note || c?.name || (it.kind === 'entrata' ? 'Entrata' : 'Spesa')
-  }
-  const itemSign = (it) => {
-    if (it.kind === 'entrata') return 1
-    if (it.kind === 'spesa') return -1
-    return it.account_id === m.main?.id ? -1 : 1
-  }
-  const loansTotal = m.loans.reduce((s, l) => s + Math.max(0, l.residual), 0)
-  const costliest = m.loans.reduce((best, l) => (Number(l.tan) > Number(best?.tan || 0) ? l : best), null)
+  const spendDiff = m.prevSpend.total - m.spend.total
+  const maxBar = Math.max(m.spend.total, m.prevSpend.total) || 1
 
-  const accName = (id) => m.accById.get(id)?.name || ''
-  const checksBlock = m.checks.length > 0 && (
-      <section className="card pad chk-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-          <h2 className="h">Da controllare</h2>
-          <span className="sb">movimenti ricorrenti appena inseriti</span>
-        </div>
-        {m.checks.map((t) => {
-          const cat = t.kind !== 'giroconto' && t.category_id && m.catsById.get(t.category_id)
-          const v = kindVisual(t.kind)
-          const s = t.kind === 'entrata' ? 1 : -1
-          return (
-            <div className="row" key={t.id}>
-              {cat ? <CatChip cat={cat} root={rootCategory(m.catsById, cat.id)} /> : <div className={`chip ${v.chip}`}><Icon name={v.icon} /></div>}
-              <div className="txt"><div className="nm">{t.note || cat?.name || 'Movimento'}</div><div className="sb">{relativeDay(t.date, today)} · {t.kind === 'giroconto' ? `${accName(t.account_id)} → ${accName(t.to_account_id)}` : accName(t.account_id)}</div></div>
-              <div className="am" style={s > 0 ? { color: 'var(--pos)' } : undefined}>{euro(s * t.amount, { sign: s > 0 })}</div>
-              <div className="chk-acts">
-                <button type="button" className="btn small ghost" onClick={() => onEdit(t)}>Correggi</button>
-                <button type="button" className="btn small" onClick={() => onConfirm(t)}><Icon name="check" size={16} />Va bene</button>
-              </div>
-            </div>
-          )
-        })}
-      </section>
-    )
-  const heroLeft = (
-      <div className="hero-left">
-        <div className="mute" style={{ fontSize: 15 }}>Disponibile {m.main ? `su ${m.main.name}` : ''}</div>
-        <Money className="big" value={available} />
-        <div><span className="pill" style={{ marginTop: 6 }}>{euro(diff, { sign: true })} sul conto da inizio mese</span></div>
-        <div className="fido">
-          <div className="kv"><span className="mute">Saldo del conto</span><b>{euro(m.mainBal)}</b></div>
-          {overdraft > 0 && (
-            <>
-              <div className="kv"><span className="mute">Fido</span><b>{euro(overdraft)}</b></div>
-              <div className="track"><i style={{ width: `${used * 100}%` }} /></div>
-              <div className="sb">Fido usato al {Math.round(used * 100)}%</div>
-            </>
-          )}
-        </div>
-      </div>
-  )
+  const checksBlock = <ChecksCard data={data} today={today} onEdit={onEdit} onConfirm={onConfirm} />
   const chart = (
     <>
     <div style={{ minHeight: 36, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
@@ -150,127 +102,138 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
       <button type="button" className="act c-blu" onClick={() => onNew('giroconto')}><Icon name="swap" />Giroconto</button>
     </div>
   )
+  const chipFor = (it) => {
+    if (it.group === 'entrate') {
+      const c = it.rootId && m.catsById.get(it.rootId)
+      return c ? <CatChip root={c} /> : <span className="chip c-verde"><Icon name="up" /></span>
+    }
+    if (it.group === 'spese') return <span className="chip c-rosso"><Icon name="down" /></span>
+    const a = m.accById.get(it.accountId)
+    const v = a ? accountVisual(a) : { icon: 'bank', chip: 'c-blu' }
+    return <span className={`chip ${v.chip}`}><Icon name={v.icon} /></span>
+  }
   const arrivo = (
     <section className="card pad">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <h2 className="h">In arrivo</h2>
-        <span className="sb">prossimi 30 giorni</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 className="h">In arrivo sul conto</h2>
+        <a className="lnk" href="#/flusso" onClick={() => window.scrollTo(0, 0)}>Flusso di cassa</a>
       </div>
-      {m.items.length === 0 && <div className="empty">Nessun movimento atteso</div>}
-      {m.items.slice(0, 5).map((it) => {
-        const v = it.source === 'rata' ? { icon: 'bank', chip: 'c-viola' } : kindVisual(it.kind)
-        const cat = it.kind !== 'giroconto' && it.category_id && m.catsById.get(it.category_id)
-        const s = itemSign(it)
-        const tx = it.source === 'movimento' && txs.find((t) => t.id === it.key)
-        const Row = tx ? 'button' : 'div'
-        return (
-          <Row className={`row${tx ? ' tap' : ''}`} key={it.key} {...(tx ? { type: 'button', onClick: () => onEdit(tx) } : {})}>
-            {cat ? <CatChip cat={cat} root={rootCategory(m.catsById, cat.id)} /> : <div className={`chip ${v.chip}`}><Icon name={v.icon} /></div>}
-            <div className="txt"><div className="nm">{itemLabel(it)}</div><div className="sb">{relativeDay(it.date, today)}{it.source === 'rata' ? ', rata automatica' : it.source === 'ricorrente' ? ', ricorrente' : ''}</div></div>
-            <div className="am" style={s > 0 ? { color: 'var(--pos)' } : undefined}>{euro(s * it.amount, { decimals: false, sign: true })}</div>
-          </Row>
-        )
-      })}
-      {wide && <a className="row tap flow-link" href="#/flusso" onClick={(e) => { e.preventDefault(); go('flusso') }}>
-        <div className={`chip ${flow.short ? 'c-rosso' : 'c-blu'}`}><Icon name={flow.short ? 'alert' : 'trend'} /></div>
-        {flow.short ? (
-          <div className="txt"><div className="nm">Mancano {euro(flow.short.amount, { decimals: false })} per restare nel fido</div><div className="sb">con gli impegni già certi, dal {dayMonth(flow.short.date)}</div></div>
-        ) : (
-          <div className="txt"><div className="nm">Puoi ancora spendere {euro(Math.max(0, flow.windows[0].amount), { decimals: false })}</div><div className="sb">fino al {dayMonth(flow.windows[0].until)}, restando dentro il fido</div></div>
-        )}
-        <Icon name="right" size={18} style={{ color: 'var(--mute)', flex: 'none' }} />
-      </a>}
+      <div className="sb" style={{ marginBottom: 6 }}>carte comprese, e quanto resta dopo ognuno</div>
+      {next.length === 0 && <div className="empty">Nessun movimento atteso</div>}
+      {next.slice(0, 5).map((it, i) => (
+        <div className="row" key={`${it.date}-${i}`}>
+          {chipFor(it)}
+          <div className="txt"><div className="nm">{it.label}</div><div className="sb">{relativeDay(it.date, today)} · poi {euro(it.after, { decimals: false })}</div></div>
+          <div className="am" style={it.dir === 'in' ? { color: 'var(--pos)' } : undefined}>{it.dir === 'in' ? '+' : '−'}{euro(it.amount, { decimals: false }).replace('−', '')}</div>
+        </div>
+      ))}
     </section>
   )
-  const conti = (
+  const spese = (
     <section className="card pad">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 className="h">Conti e carte</h2>
-        <a className="lnk" href="#/movimenti" onClick={(e) => { e.preventDefault(); go('movimenti') }}>Tutti i movimenti</a>
+        <h2 className="h">Dove vanno le spese vive</h2>
+        <a className="lnk" href="#/andamento?vista=categorie">Per categoria</a>
       </div>
-      <div className="sb" style={{ marginBottom: 4 }}>Tocca un conto per vedere i suoi movimenti</div>
-      {m.wallets.map((a) => {
+      <div className="sb">per categoria, senza interessi e commissioni, al {Number(today.slice(8, 10))} {monthName(Number(today.slice(5, 7)))}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginTop: 14 }}>
+        <Donut parts={m.parts}>
+          <div style={{ fontSize: 21, lineHeight: '24px', fontWeight: 700, letterSpacing: '-0.02em' }}>{euro(m.spend.total, { decimals: false })}</div>
+          <div style={{ fontSize: 12, color: 'var(--mute)' }}>spesi</div>
+        </Donut>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {m.parts.length === 0 && <div className="sb">Nessuna spesa questo mese</div>}
+          {m.parts.map((x) => (
+            <div className="lg" key={x.label}><i style={{ background: x.color }} /><span>{x.label}</span><b>{euro(x.value, { decimals: false })}</b></div>
+          ))}
+        </div>
+      </div>
+      <div style={{ marginTop: 18, borderRadius: 18, background: 'var(--soft)', padding: '14px 16px' }}>
+        <div style={{ fontSize: 14, fontWeight: 600 }}>
+          {spendDiff >= 0 ? `${euro(spendDiff, { decimals: false })} in meno di ${monthName(Number(m.prevMonth.slice(5)))}` : `${euro(-spendDiff, { decimals: false })} in più di ${monthName(Number(m.prevMonth.slice(5)))}`}
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--mute)', marginTop: 1 }}>confronto allo stesso giorno del mese</div>
+        {[[monthName(Number(today.slice(5, 7))).slice(0, 3), m.spend.total, 'var(--acc)'], [monthName(Number(m.prevMonth.slice(5))).slice(0, 3), m.prevSpend.total, 'var(--bar2)']].map(([l, v, c]) => (
+          <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, fontSize: 12 }}>
+            <span style={{ width: 28, color: 'var(--mute)' }}>{l}</span>
+            <div className="track" style={{ flex: 1 }}><i style={{ width: `${(v / maxBar) * 100}%`, background: c }} /></div>
+            <span style={{ width: 56, textAlign: 'right', fontWeight: 600 }}>{euro(v, { decimals: false })}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+  const flowW = flow.windows[0]
+  const big = next.filter((it) => it.dir === 'out' && it.date <= flowW.until).sort((a, b) => b.amount - a.amount)[0]
+  const puoi = (
+    <a className="card kpi kpi-link" href="#/flusso" onClick={() => window.scrollTo(0, 0)}>
+      <div className="kpi-h"><span className="mute">Puoi spendere</span><Icon name="right" size={18} /></div>
+      <Money className={`kpi-big${flow.short ? ' warn' : ''}`} value={Math.max(0, flowW.amount)} />
+      <div className="kpi-lead">fino al {dayMonth(flowW.until)}, restando dentro il fido</div>
+      {big && <div className="kpi-note">Il {dayMonth(big.date)} esce {big.label}: <b>{euro(big.amount)}</b></div>}
+      <div className="sb kpi-foot">{flow.short ? `Dal ${dayMonth(flow.short.date)} mancano ${euro(flow.short.amount, { decimals: false })}` : `Disponibile oggi sul conto ${euro(flow.available)}, meno quello che esce fino al ${dayMonth(flowW.until)}`}</div>
+    </a>
+  )
+  const contoTile = m.main && (
+    <a className="card kpi kpi-link" href={`#/movimenti?conto=${m.main.id}`} onClick={() => window.scrollTo(0, 0)}>
+      <div className="kpi-h"><span className="mute">{m.main.name}</span><Icon name="right" size={18} /></div>
+      <Money className="kpi-big" value={m.mainBal} />
+      {overdraft > 0 && <div className="track" style={{ margin: '6px 0 4px' }}><i style={{ width: `${used * 100}%` }} /></div>}
+      <div className="kpi-lead">{overdraft > 0 ? `Fido di ${euro(overdraft, { decimals: false })} usato al ${Math.round(used * 100)}%` : 'saldo del conto'}</div>
+      <div className="sb kpi-foot">{euro(diff, { sign: true })} sul conto da inizio mese</div>
+    </a>
+  )
+  const recent = <RecentCard data={data} today={today} onEdit={onEdit} count={6} />
+  // Prima i conti, poi le carte, poi i debiti (il Rotativo, che riceve solo giroconti, sta coi finanziamenti).
+  const cashIds = new Set(cf.cashIds)
+  const rank = (a) => (a.kind === 'conto' && (cashIds.has(a.id) || a.wallet) ? 0 : a.kind === 'carta_revolv' ? 1 : 2)
+  const carousel = (
+    <div className="acc-strip" aria-label="Conti e carte">
+      {[...m.wallets].sort((x, y) => rank(x) - rank(y)).concat(m.loans).map((a) => {
         const v = accountVisual(a)
-        const b = m.balance(a.id)
         return (
-          <a className="row tap" key={a.id} href={`#/movimenti?conto=${a.id}`} onClick={() => window.scrollTo(0, 0)}>
-            <div className={`chip ${v.chip}`}><Icon name={v.icon} /></div>
-            <div className="txt"><div className="nm">{a.name}</div><div className="sb">{accountSubtitle(a, b)}</div></div>
-            <Money className="am" value={b} />
-            <Icon name="right" size={16} style={{ color: 'var(--mute)', flex: 'none' }} />
+          <a key={a.id} className="acc-tile" href={`#/movimenti?conto=${a.id}`} onClick={() => window.scrollTo(0, 0)}>
+            <span className={`chip sm ${v.chip}`}><Icon name={v.icon} size={18} /></span>
+            <span className="nm">{a.name}</span>
+            <Money className="am" value={m.balance(a.id)} />
           </a>
         )
       })}
-    </section>
-  )
-  const finanziamenti = (
-    <section className="card pad loans">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 className="h">Finanziamenti</h2>
-        <a className="lnk" href="#/patrimonio" onClick={(e) => { e.preventDefault(); go('patrimonio') }}>Patrimonio</a>
-      </div>
-      <Money value={loansTotal} style={{ display: 'block', fontSize: 34, lineHeight: '40px', fontWeight: 700, letterSpacing: '-0.03em', marginTop: 6 }} />
-      <div className="sb" style={{ marginBottom: 10 }}>{euro(m.interest)} di interessi a {monthName(Number(m.prevMonth.slice(5)))}</div>
-      {m.loans.map((l) => {
-        const v = accountVisual(l)
-        const dear = costliest && costliest.id === l.id && Number(l.tan) >= 10
-        return (
-          <div className="row" key={l.id} style={{ minHeight: 54 }}>
-            <div className={`chip ${v.chip}`}><Icon name={v.icon} /></div>
-            <div className="txt">
-              <div className="nm">{l.name}{dear && <span className="badge warn">il più caro</span>}</div>
-              <div className="sb" style={dear ? { color: 'var(--warn)' } : undefined}>
-                TAN {String(l.tan ?? '–').replace('.', ',')}%{l.instalment ? `, rata ${euro(l.instalment, { decimals: false })}` : ''}
-              </div>
-            </div>
-            <div className="am">
-              <Money value={Math.max(0, l.residual)} />
-              {l.end && <div className="sb" style={{ fontWeight: 400 }}>fino a {monthShortYear(l.end)}</div>}
-            </div>
-          </div>
-        )
-      })}
-    </section>
+    </div>
   )
 
   if (!wide) {
-    const blocks = {
-      mese: liveCard,
-      saldo: <section className="hero">{heroLeft}{actions}</section>,
-      grafico: <section className="chart-col">{chart}</section>,
-      arrivo, conti, finanziamenti,
-    }
+    const blocks = { puoi, mese: liveCard, azioni: actions, grafico: <section className="chart-col">{chart}</section>, arrivo, recenti: recent, spese }
     const meta = {
+      puoi: { title: 'Puoi spendere', sub: `${euro(Math.max(0, flowW.amount), { decimals: false })} fino al ${dayMonth(flowW.until)}`, icon: 'trend', chip: 'c-blu' },
       mese: { title: 'Spese vive del mese', sub: `${euro(m.live.spent, { decimals: false })} di ${euro(m.live.limit, { decimals: false })}`, icon: 'pie', chip: 'c-verde' },
-      saldo: { title: 'Saldo e pulsanti', sub: `${euro(available)} disponibili`, icon: 'bank', chip: 'c-blu' },
+      azioni: { title: 'Pulsanti', sub: 'spesa, entrata, giroconto', icon: 'plus', chip: 'c-arancio' },
       grafico: { title: 'Grafico del saldo', sub: 'andamento del conto', icon: 'trend', chip: 'c-viola' },
-      arrivo: { title: 'In arrivo', sub: `${m.items.length} movimenti nei prossimi 30 giorni`, icon: 'calendar', chip: 'c-arancio' },
-      conti: { title: 'Conti e carte', sub: `${m.wallets.length} conti e carte`, icon: 'card', chip: 'c-teal' },
-      finanziamenti: { title: 'Finanziamenti', sub: `${euro(loansTotal, { decimals: false })} da restituire`, icon: 'percent', chip: 'c-giallo' },
+      arrivo: { title: 'In arrivo sul conto', sub: `${next.length} movimenti nei prossimi 30 giorni`, icon: 'calendar', chip: 'c-arancio' },
+      recenti: { title: 'Ultimi movimenti', sub: 'gli ultimi che hai inserito', icon: 'list', chip: 'c-teal' },
+      spese: { title: 'Dove vanno le spese vive', sub: `${euro(m.spend.total, { decimals: false })} spesi`, icon: 'pie', chip: 'c-rosa' },
     }
-    return <PhoneHome blocks={blocks} meta={meta} layout={layout} onLayout={onLayout} top={checksBlock} />
+    return <PhoneHome blocks={blocks} meta={meta} layout={layout} onLayout={onLayout} top={<>{carousel}{checksBlock}</>} />
   }
 
   return (
     <>
       {checksBlock}
-      {liveCard}
+      <div className="grid g-kpi">
+        {puoi}
+        {liveCard}
+        {contoTile}
+      </div>
       <div className="grid g-hero">
         <section className="card hero">
-          <div className="hero-in">
-            {heroLeft}
-            <div className="chart-col" style={{ flex: 1, minWidth: 0 }}>
-              {chart}
-            </div>
-          </div>
+          <div className="chart-col" style={{ flex: 1, minWidth: 0 }}>{chart}</div>
           {actions}
         </section>
         {arrivo}
       </div>
-
-      <div className="grid g-home2">
-        {conti}
-        {finanziamenti}
+      <div className="grid g-home3">
+        {recent}
+        {spese}
       </div>
     </>
   )

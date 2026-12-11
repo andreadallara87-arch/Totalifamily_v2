@@ -62,7 +62,12 @@ function AmountStepper({ value, onChange, label, step = 50 }) {
   )
 }
 
-export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, onAccountSaved, onNew, onSkipped }) {
+/**
+ * Flusso di cassa. `show` sceglie i pezzi: hero (quanto puoi spendere), cards (carte e ricariche), next (prossimi movimenti), past (mese per mese).
+ * `aside`: un riquadro messo accanto al primo pezzo (per esempio le spese vive nella pagina Oggi).
+ */
+export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, onAccountSaved, onNew, onSkipped, show = 'hero cards next past', aside = null, nextFirst = false }) {
+  const has = (k) => show.split(' ').includes(k)
   const { accounts, categories, txs } = data
   const [month, setMonth] = useState(ym(today))
   const [more, setMore] = useState(false)
@@ -268,8 +273,7 @@ export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, 
     </div>
   )
 
-  return (
-    <>
+  const hero = has('hero') && (
       <section className="card fl-hero">
         <div className="fl-top">
           <div className="fl-main">
@@ -311,8 +315,8 @@ export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, 
           {r.wallets.length > 0 ? `, tranne le ricariche di ${list(r.wallets.map((w) => w.name))}. Il saldo di ${list(r.wallets.map((w) => w.name))} non conta nel disponibile.` : '.'}
         </div>
       </section>
-
-      <div className="grid g-fl">
+  )
+  const cardsBox = has('cards') && (
         <section className="card pad">
           <h2 className="h">Cosa ti passerà la carta</h2>
           {r.cards.map((c) => {
@@ -425,7 +429,8 @@ export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, 
             )
           })}
         </section>
-
+  )
+  const nextBox = has('next') && (
         <section className="card pad">
           <div className="fl-sec">
             <h2 className="h">Prossimi movimenti sul conto</h2>
@@ -488,11 +493,11 @@ export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, 
             <button type="button" className="lnk fl-add" onClick={() => onNew('spesa', { oneOff: true })}><Icon name="plus" size={16} />Aggiungi una spesa o entrata una tantum</button>
           )}
         </section>
-      </div>
-
+  )
+  const pastBox = has('past') && (
       <section className="card pad">
         <div className="fl-sec">
-          <h2 className="h">Com'è andata, mese per mese</h2>
+          <h2 className="h">{show === 'past' ? 'Sul conto, mese per mese' : "Com'è andata, mese per mese"}</h2>
           <div className="fl-legend"><span><i className="in" />entrate sul conto</span><span><i className="out" />uscite dal conto</span></div>
         </div>
         <div className="fl-past">
@@ -530,6 +535,16 @@ export default function Flusso({ data, today, onTxSaved, onDeleted, onEditCard, 
           )}
         </div>
       </section>
+  )
+
+  const pair = cardsBox && nextBox
+    ? <div className={`grid g-fl${nextFirst ? ' next-first' : ''}`}>{nextFirst ? <>{nextBox}{cardsBox}</> : <>{cardsBox}{nextBox}</>}</div>
+    : cardsBox || nextBox
+  return (
+    <>
+      {aside ? <div className="grid g-fl-top">{hero}{aside}</div> : hero}
+      {pair}
+      {pastBox}
     </>
   )
 }
