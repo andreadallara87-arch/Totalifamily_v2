@@ -161,7 +161,7 @@ function LiveTrend({ data, today, months, sel, setSel, linkMov, onLimit }) {
  * Pezzi della vecchia pagina Andamento, usati da Flussi (spese vive) e da Patrimonio (patrimonio netto, debiti, entrate e spese).
  * `part`: 'vive' | 'worth' | 'flows'.
  */
-export default function Andamento({ data, today, go, onAssets, showToast, onLimit, part = 'vive' }) {
+export default function Andamento({ data, today, go, onAssets, showToast, onLimit, onEditCard, part = 'vive' }) {
   const { accounts, categories, txs } = data
   const assets = useMemo(() => (Array.isArray(data.settings?.assets) ? data.settings.assets : []), [data.settings])
   const [range, setRange] = useState(12)
@@ -223,14 +223,14 @@ export default function Andamento({ data, today, go, onAssets, showToast, onLimi
             const v = accountVisual(a)
             const better = d.change >= 0
             return (
-              <div key={d.id} className="row an-debt">
+              <button type="button" key={d.id} className="row tap an-debt" onClick={() => (a.kind === 'carta_revolv' && onEditCard ? onEditCard(a) : linkMov(`conto=${a.id}`))} aria-label={a.kind === 'carta_revolv' ? `${d.name}: dati della carta` : `${d.name}: movimenti`}>
                 <div className={`chip ${v.chip}`}><Icon name={v.icon} /></div>
                 <div className="txt"><div className="nm">{d.name}</div><div className="sb">era {euro(Math.abs(d.from), { decimals: false })}</div></div>
                 <div className="am">
                   <Money value={Math.abs(d.to)} />
                   <span className={`delta ${Math.abs(d.change) < 1 ? '' : better ? 'good' : 'bad'}`}>{Math.abs(d.change) < 1 ? 'uguale' : `${better ? '−' : '+'}${euro(Math.abs(d.change), { decimals: false })}`}</span>
                 </div>
-              </div>
+              </button>
             )
           })}
         </section>
@@ -294,7 +294,7 @@ export default function Andamento({ data, today, go, onAssets, showToast, onLimi
             )}
             <div className="an-links">
               <button type="button" className="btn small ghost" onClick={() => linkMov(`mese=${m}`)}><Icon name="list" size={18} />Movimenti del mese</button>
-              <a className="btn small ghost" href="#/categorie" onClick={(e) => { e.preventDefault(); go('categorie') }}><Icon name="pie" size={18} />Per categoria</a>
+              <a className="btn small ghost" href="#/spese?vista=categorie"><Icon name="pie" size={18} />Per categoria</a>
             </div>
           </div>
         </div>

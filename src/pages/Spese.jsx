@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import Andamento from './Andamento.jsx'
 import Categorie from './Categorie.jsx'
+import { CategoriesCard } from './Impostazioni.jsx'
 
 const VIEWS = [
   ['vive', 'Mese per mese'],
   ['categorie', 'Per categoria'],
+  ['gestione', 'Modifica categorie'],
 ]
 
-// Vista scelta dall'indirizzo: il vecchio indirizzo #/categorie porta alla vista per categoria.
+// Vista scelta dall'indirizzo (#/spese?vista=categorie).
 function viewFromHash() {
   const h = window.location.hash
   if (h.startsWith('#/categorie')) return 'categorie'
@@ -15,7 +17,7 @@ function viewFromHash() {
   return VIEWS.some(([id]) => id === v) ? v : 'vive'
 }
 
-/** Spese: le spese vive mese per mese contro il limite, oppure per categoria con i budget. */
+/** Spese: le spese vive mese per mese contro il limite, per categoria con i budget, e le categorie da creare o modificare. */
 export default function Spese(props) {
   const [view, setView] = useState(viewFromHash)
   useEffect(() => {
@@ -33,6 +35,7 @@ export default function Spese(props) {
       </div>
       {view === 'vive' && <Andamento part="vive" {...props} />}
       {view === 'categorie' && <Categorie {...props} />}
+      {view === 'gestione' && <CategoriesCard data={props.data} onCategorySaved={props.onCategorySaved} onCategoryDeleted={props.onCategoryDeleted} />}
     </>
   )
 }

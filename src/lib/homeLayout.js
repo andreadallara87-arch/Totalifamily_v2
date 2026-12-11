@@ -1,5 +1,6 @@
 // Ordine e riquadri nascosti della Home sul telefono, salvati per utente (uguali su ogni dispositivo).
-export const HOME_BLOCKS = ['mese', 'saldo', 'grafico', 'arrivo', 'conti', 'spese', 'finanziamenti']
+export const HOME_BLOCKS = ['mese', 'saldo', 'grafico', 'arrivo', 'conti', 'finanziamenti']
+// "spese" (la ciambella per categoria) è stato tolto: le spese vive in Home sono solo nel riquadro del limite.
 const KEY = 'tf-home'
 
 /** Rende valido un layout letto dal database o dal dispositivo: niente doppioni o nomi sconosciuti, i riquadri nuovi in fondo. */

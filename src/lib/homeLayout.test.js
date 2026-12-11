@@ -7,8 +7,8 @@ test('senza layout salvato: ordine di sempre, niente nascosto', () => {
 })
 
 test('layout salvato: toglie doppioni e nomi sconosciuti, aggiunge i riquadri nuovi in fondo', () => {
-  const l = normalizeLayout({ order: ['spese', 'boh', 'spese', 'saldo'], hidden: ['conti', 'boh'] })
-  assert.deepEqual(l.order, ['mese', 'spese', 'saldo', 'grafico', 'arrivo', 'conti', 'finanziamenti'])
+  const l = normalizeLayout({ order: ['arrivo', 'boh', 'arrivo', 'saldo'], hidden: ['conti', 'boh'] })
+  assert.deepEqual(l.order, ['mese', 'arrivo', 'saldo', 'grafico', 'conti', 'finanziamenti'])
   assert.deepEqual(l.hidden, ['conti'])
 })
 

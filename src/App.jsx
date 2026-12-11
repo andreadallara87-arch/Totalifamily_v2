@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from './components/Icon.jsx'
 import Home from './pages/Home.jsx'
 import Movimenti from './pages/Movimenti.jsx'
-import Flusso from './pages/Flusso.jsx'
+import FlussoCassa from './pages/FlussoCassa.jsx'
 import Spese from './pages/Spese.jsx'
 import Patrimonio from './pages/Patrimonio.jsx'
-import Ricorrenti from './pages/Ricorrenti.jsx'
 import Impostazioni, { AppearancePicker } from './pages/Impostazioni.jsx'
 import Login from './pages/Login.jsx'
 import Lock from './pages/Lock.jsx'
@@ -21,23 +20,27 @@ import { upsertCategory } from './lib/categories.js'
 import { dayLong } from './lib/format.js'
 import { shouldLock } from './lib/lock.js'
 
-// Sezioni: Home (con i conti che aprono i movimenti), Flusso di cassa, Spese (mese per mese e per categoria), Patrimonio.
-// Movimenti si apre dalla Home toccando un conto o "Tutti i movimenti"; Impostazioni toccando la propria iniziale.
+// Ogni cosa in un posto solo, uguale su computer e telefono:
+// Home (riassunti), Movimenti, Flusso di cassa (previsione e ricorrenti), Spese (mese per mese, per categoria,
+// modifica categorie), Patrimonio, Impostazioni.
+// Sul computer sono tutte nel menu a sinistra, con le viste interne sotto la loro sezione.
+// Sul telefono la barra ha Home, Flusso, +, Spese e "Altro" (Movimenti, Patrimonio, Impostazioni).
 const PAGES = [
-  { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'flusso', label: 'Flusso di cassa', short: 'Flusso', icon: 'trend' },
-  { id: 'spese', label: 'Spese', icon: 'pie' },
+  { id: 'home', label: 'Home', icon: 'home', tab: true },
+  { id: 'movimenti', label: 'Movimenti', icon: 'list' },
+  { id: 'flusso', label: 'Flusso di cassa', short: 'Flusso', icon: 'trend', tab: true, subs: [['ricorrenti', 'Ricorrenti']] },
+  { id: 'spese', label: 'Spese', icon: 'pie', tab: true, subs: [['categorie', 'Per categoria'], ['gestione', 'Modifica categorie']] },
   { id: 'patrimonio', label: 'Patrimonio', icon: 'bank' },
-  { id: 'ricorrenti', label: 'Ricorrenti', icon: 'rotate', desktopOnly: true },
-  { id: 'impostazioni', label: 'Impostazioni', icon: 'settings', hidden: true },
-  { id: 'movimenti', label: 'Movimenti', icon: 'list', hidden: true },
+  { id: 'impostazioni', label: 'Impostazioni', icon: 'settings' },
 ]
-const NAV = PAGES.filter((p) => !p.hidden)
-// Sul telefono: Home, Flusso, +, Spese, Patrimonio.
-const TABS = NAV.filter((p) => !p.desktopOnly)
-const TITLES = { movimenti: 'Movimenti', flusso: 'Flusso di cassa', spese: 'Spese', patrimonio: 'Situazione patrimoniale', ricorrenti: 'Movimenti ricorrenti', impostazioni: 'Impostazioni' }
+const TABS = PAGES.filter((p) => p.tab)
+const MORE = PAGES.filter((p) => !p.tab)
+const MORE_SUB = { movimenti: 'tutti, con filtri e ricerca', patrimonio: 'patrimonio netto, beni e debiti', impostazioni: 'aspetto, Face ID, password' }
+const TITLES = { movimenti: 'Movimenti', flusso: 'Flusso di cassa', spese: 'Spese', patrimonio: 'Situazione patrimoniale', impostazioni: 'Impostazioni' }
 // Vecchi indirizzi: portano alla sezione nuova.
-const ALIASES = { andamento: 'spese', categorie: 'spese', conti: 'patrimonio' }
+const ALIASES = { andamento: 'spese', categorie: 'spese', conti: 'patrimonio', ricorrenti: 'flusso' }
+const vistaFromHash = () => new URLSearchParams(window.location.hash.split('?')[1] || '').get('vista')
+const hrefOf = (id) => (id === 'home' ? '#/' : `#/${id}`)
 
 const routeFromHash = () => {
   const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0]
@@ -56,6 +59,8 @@ export default function App() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [page, setPage] = useState(routeFromHash())
+  const [vista, setVista] = useState(vistaFromHash())
+  const [more, setMore] = useState(false)
   const [look, setLookState] = useState(readLocal())
   const [sheet, setSheet] = useState(false)
   const [toast, setToast] = useState(null)
@@ -87,7 +92,7 @@ export default function App() {
       }
     }
     document.addEventListener('visibilitychange', onVis)
-    const onHash = () => setPage(routeFromHash())
+    const onHash = () => { setPage(routeFromHash()); setVista(vistaFromHash()); setMore(false) }
     // Il tasto "indietro" del telefono chiude la schermata del nuovo movimento invece di uscire dall'app.
     const onPop = () => setEntry(null)
     window.addEventListener('hashchange', onHash)
@@ -242,11 +247,10 @@ export default function App() {
   if (error) content = <section className="card pad"><h2 className="h">Non riesco a leggere i dati</h2><div className="sb">{error}</div></section>
   else if (!data) content = <section className="card pad"><div className="sb">Carico i tuoi dati…</div></section>
   else if (page === 'movimenti') content = <Movimenti data={data} today={today} onEdit={openEdit} />
-  else if (page === 'flusso') content = <Flusso data={data} today={today} onTxSaved={onTxSaved} onDeleted={onDeleted} onEditCard={setCardEd} onAccountSaved={onAccountSaved} onNew={openNew} onSkipped={onSkipped} />
-  else if (page === 'spese') content = <Spese data={data} today={today} go={go} onEdit={openEdit} onAssets={onAssets} showToast={showToast} onLimit={onLimit} />
+  else if (page === 'flusso') content = <FlussoCassa data={data} today={today} onTxSaved={onTxSaved} onDeleted={onDeleted} onEditCard={setCardEd} onAccountSaved={onAccountSaved} onNew={openNew} onSkipped={onSkipped} onRuleSaved={onRuleSaved} onRuleDeleted={onRuleDeleted} onIgnored={onIgnored} />
+  else if (page === 'spese') content = <Spese data={data} today={today} go={go} onEdit={openEdit} onAssets={onAssets} showToast={showToast} onLimit={onLimit} onCategorySaved={onCategorySaved} onCategoryDeleted={onCategoryDeleted} />
   else if (page === 'patrimonio') content = <Patrimonio data={data} today={today} go={go} onAssets={onAssets} showToast={showToast} onEditCard={setCardEd} />
-  else if (page === 'ricorrenti') content = <Ricorrenti data={data} today={today} onRuleSaved={onRuleSaved} onRuleDeleted={onRuleDeleted} onIgnored={onIgnored} />
-  else if (page === 'impostazioni') content = <Impostazioni data={data} session={session} look={look} setLook={setLook} onCategorySaved={onCategorySaved} onCategoryDeleted={onCategoryDeleted} />
+  else if (page === 'impostazioni') content = <Impostazioni data={data} session={session} look={look} setLook={setLook} />
   else content = <Home data={data} today={today} go={go} onNew={openNew} onEdit={openEdit} onConfirm={confirmCheck} onLimit={onLimit} layout={normalizeLayout(data.settings?.home_layout ?? readLocalLayout())} onLayout={onHomeLayout} />
 
   return (
@@ -255,17 +259,22 @@ export default function App() {
       <div className="shell">
         <aside className="card side">
           <div className="brand"><div className="logo">T</div><div style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.01em' }}>Totalifamily</div></div>
-          {NAV.map((p) => (
-            <a key={p.id} className={`navi${page === p.id ? ' on' : ''}`} href={p.id === 'home' ? '#/' : `#/${p.id}`} aria-current={page === p.id ? 'page' : undefined}>
-              <Icon name={p.icon} />{p.label}
-            </a>
+          {PAGES.map((p) => (
+            <div key={p.id}>
+              <a className={`navi${page === p.id && !(p.subs || []).some(([v]) => v === vista) ? ' on' : ''}`} href={hrefOf(p.id)} aria-current={page === p.id ? 'page' : undefined}>
+                <Icon name={p.icon} />{p.label}
+              </a>
+              {(p.subs || []).map(([v, l]) => (
+                <a key={v} className={`navi sub${page === p.id && vista === v ? ' on' : ''}`} href={`#/${p.id}?vista=${v}`}>{l}</a>
+              ))}
+            </div>
           ))}
           <div style={{ flex: 1 }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 8px 4px' }}>
             <div className="avatar">{initial}</div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, lineHeight: '18px' }}>{name || 'Il mio account'}</div>
-              <a href="#/impostazioni" className="sb" style={{ textDecoration: 'none' }}>Impostazioni</a>
+              <div className="sb">{session.user.email}</div>
             </div>
           </div>
         </aside>
@@ -290,12 +299,6 @@ export default function App() {
           </header>
 
           <header className="mtop">
-            {TABS.some((p) => p.id === page) ? (
-              <a className="avatar" href="#/impostazioni" aria-label="Impostazioni" title="Impostazioni" style={{ width: 40, height: 40, textDecoration: 'none' }}>{initial}</a>
-            ) : (
-              // Pagine fuori dalla barra in basso (Movimenti, Ricorrenti): freccia per tornare indietro.
-              <button type="button" className="hb" aria-label="Indietro" onClick={() => (window.history.length > 1 ? window.history.back() : go('home'))}><Icon name="left" /></button>
-            )}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--mute)' }}>{dayLong(today)}</div>
               <div style={{ fontSize: 17, lineHeight: '22px', fontWeight: 700 }}>{page === 'home' ? `Ciao${name ? `, ${name}` : ''}` : TITLES[page]}</div>
@@ -313,13 +316,28 @@ export default function App() {
 
       <nav className="tabbar" aria-label="Sezioni">
         {TABS.slice(0, 2).map((p) => (
-          <a key={p.id} className={`tab${page === p.id ? ' on' : ''}`} href={p.id === 'home' ? '#/' : `#/${p.id}`}><Icon name={p.icon} />{p.short || p.label}</a>
+          <a key={p.id} className={`tab${page === p.id && !more ? ' on' : ''}`} href={hrefOf(p.id)}><Icon name={p.icon} />{p.short || p.label}</a>
         ))}
         <button type="button" className="fab" aria-label="Nuovo movimento" disabled={!data} onClick={() => openNew('spesa')}><Icon name="plus" size={24} style={{ strokeWidth: 2.4 }} /></button>
         {TABS.slice(2).map((p) => (
-          <a key={p.id} className={`tab${page === p.id ? ' on' : ''}`} href={`#/${p.id}`}><Icon name={p.icon} />{p.short || p.label}</a>
+          <a key={p.id} className={`tab${page === p.id && !more ? ' on' : ''}`} href={hrefOf(p.id)}><Icon name={p.icon} />{p.short || p.label}</a>
         ))}
+        <button type="button" className={`tab${more || MORE.some((p) => p.id === page) ? ' on' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}><Icon name="more" />Altro</button>
       </nav>
+      {more && (
+        <>
+          <div className="more-veil" onClick={() => setMore(false)} />
+          <div className="more-sheet" role="dialog" aria-label="Altre sezioni">
+            {MORE.map((p) => (
+              <a key={p.id} className={`row tap${page === p.id ? ' on' : ''}`} href={hrefOf(p.id)} onClick={() => { setMore(false); window.scrollTo(0, 0) }}>
+                <div className="chip c-blu"><Icon name={p.icon} /></div>
+                <div className="txt"><div className="nm">{p.label}</div><div className="sb">{MORE_SUB[p.id]}</div></div>
+                <Icon name="right" size={18} style={{ color: 'var(--mute)', flex: 'none' }} />
+              </a>
+            ))}
+          </div>
+        </>
+      )}
       {entry && data && <NewMovement key={entry.tx?.id || 'nuovo'} data={data} today={today} initialKind={entry.kind} tx={entry.tx} preset={entry.preset} onClose={closeNew} onSaved={onSaved} onDeleted={onDeleted} onCategorySaved={onCategorySaved} />}
       {cardEd && data && <CardSettings key={cardEd.id} account={cardEd} onClose={() => setCardEd(null)} onSaved={onAccountSaved} />}
       {toast && (

@@ -3,7 +3,7 @@ import PhoneHome from '../components/PhoneHome.jsx'
 import useWide from '../lib/useWide.js'
 import Icon from '../components/Icon.jsx'
 import Money from '../components/Money.jsx'
-import Donut, { DONUT_COLORS } from '../components/Donut.jsx'
+import { DONUT_COLORS } from '../components/Donut.jsx'
 import BalanceChart from '../components/BalanceChart.jsx'
 import CatChip from '../components/CatChip.jsx'
 import LiveCard from '../components/LiveCard.jsx'
@@ -85,8 +85,6 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
   }
   const loansTotal = m.loans.reduce((s, l) => s + Math.max(0, l.residual), 0)
   const costliest = m.loans.reduce((best, l) => (Number(l.tan) > Number(best?.tan || 0) ? l : best), null)
-  const spendDiff = m.prevSpend.total - m.spend.total
-  const maxBar = Math.max(m.spend.total, m.prevSpend.total) || 1
 
   const accName = (id) => m.accById.get(id)?.name || ''
   const checksBlock = m.checks.length > 0 && (
@@ -182,16 +180,6 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
         )}
         <Icon name="right" size={18} style={{ color: 'var(--mute)', flex: 'none' }} />
       </a>}
-      <a className="row tap" href="#/ricorrenti" onClick={(e) => { e.preventDefault(); go('ricorrenti') }}>
-        <div className="chip c-viola"><Icon name="rotate" /></div>
-        <div className="txt"><div className="nm">Movimenti ricorrenti</div><div className="sb">{rules.filter((r) => r.active).length} attivi, si inseriscono da soli</div></div>
-        <Icon name="right" size={18} style={{ color: 'var(--mute)', flex: 'none' }} />
-      </a>
-      <a className="row tap" href="#/spese" onClick={(e) => { e.preventDefault(); go('spese') }}>
-        <div className="chip c-verde"><Icon name="bars" /></div>
-        <div className="txt"><div className="nm">Spese vive mese per mese</div><div className="sb">confronto con il limite, categoria per categoria</div></div>
-        <Icon name="right" size={18} style={{ color: 'var(--mute)', flex: 'none' }} />
-      </a>
     </section>
   )
   const conti = (
@@ -215,45 +203,11 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
       })}
     </section>
   )
-  const spese = (
-    <section className="card pad">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 className="h">Spese vive di {monthName(Number(today.slice(5, 7)))}</h2>
-        <a className="lnk" href="#/categorie" onClick={(e) => { e.preventDefault(); go('categorie') }}>Dettagli</a>
-      </div>
-      <div className="sb">per categoria, senza interessi e commissioni, al {Number(today.slice(8, 10))} {monthName(Number(today.slice(5, 7)))}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginTop: 14 }}>
-        <Donut parts={m.parts}>
-          <div style={{ fontSize: 21, lineHeight: '24px', fontWeight: 700, letterSpacing: '-0.02em' }}>{euro(m.spend.total, { decimals: false })}</div>
-          <div style={{ fontSize: 12, color: 'var(--mute)' }}>spesi</div>
-        </Donut>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {m.parts.length === 0 && <div className="sb">Nessuna spesa questo mese</div>}
-          {m.parts.map((x) => (
-            <div className="lg" key={x.label}><i style={{ background: x.color }} /><span>{x.label}</span><b>{euro(x.value, { decimals: false })}</b></div>
-          ))}
-        </div>
-      </div>
-      <div style={{ marginTop: 18, borderRadius: 18, background: 'var(--soft)', padding: '14px 16px' }}>
-        <div style={{ fontSize: 14, fontWeight: 600 }}>
-          {spendDiff >= 0 ? `${euro(spendDiff, { decimals: false })} in meno di ${monthName(Number(m.prevMonth.slice(5)))}` : `${euro(-spendDiff, { decimals: false })} in più di ${monthName(Number(m.prevMonth.slice(5)))}`}
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--mute)', marginTop: 1 }}>confronto allo stesso giorno del mese</div>
-        {[[monthName(Number(today.slice(5, 7))).slice(0, 3), m.spend.total, 'var(--acc)'], [monthName(Number(m.prevMonth.slice(5))).slice(0, 3), m.prevSpend.total, 'var(--bar2)']].map(([l, v, c]) => (
-          <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, fontSize: 12 }}>
-            <span style={{ width: 28, color: 'var(--mute)' }}>{l}</span>
-            <div className="track" style={{ flex: 1 }}><i style={{ width: `${(v / maxBar) * 100}%`, background: c }} /></div>
-            <span style={{ width: 56, textAlign: 'right', fontWeight: 600 }}>{euro(v, { decimals: false })}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
   const finanziamenti = (
     <section className="card pad loans">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h2 className="h">Finanziamenti</h2>
-        <a className="lnk" href="#/conti" onClick={(e) => { e.preventDefault(); go('conti') }}>Dettagli</a>
+        <a className="lnk" href="#/patrimonio" onClick={(e) => { e.preventDefault(); go('patrimonio') }}>Patrimonio</a>
       </div>
       <Money value={loansTotal} style={{ display: 'block', fontSize: 34, lineHeight: '40px', fontWeight: 700, letterSpacing: '-0.03em', marginTop: 6 }} />
       <div className="sb" style={{ marginBottom: 10 }}>{euro(m.interest)} di interessi a {monthName(Number(m.prevMonth.slice(5)))}</div>
@@ -284,7 +238,7 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
       mese: liveCard,
       saldo: <section className="hero">{heroLeft}{actions}</section>,
       grafico: <section className="chart-col">{chart}</section>,
-      arrivo, conti, spese, finanziamenti,
+      arrivo, conti, finanziamenti,
     }
     const meta = {
       mese: { title: 'Spese vive del mese', sub: `${euro(m.live.spent, { decimals: false })} di ${euro(m.live.limit, { decimals: false })}`, icon: 'pie', chip: 'c-verde' },
@@ -292,7 +246,6 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
       grafico: { title: 'Grafico del saldo', sub: 'andamento del conto', icon: 'trend', chip: 'c-viola' },
       arrivo: { title: 'In arrivo', sub: `${m.items.length} movimenti nei prossimi 30 giorni`, icon: 'calendar', chip: 'c-arancio' },
       conti: { title: 'Conti e carte', sub: `${m.wallets.length} conti e carte`, icon: 'card', chip: 'c-teal' },
-      spese: { title: `Spese vive per categoria`, sub: `${euro(m.spend.total, { decimals: false })} spesi`, icon: 'pie', chip: 'c-rosa' },
       finanziamenti: { title: 'Finanziamenti', sub: `${euro(loansTotal, { decimals: false })} da restituire`, icon: 'percent', chip: 'c-giallo' },
     }
     return <PhoneHome blocks={blocks} meta={meta} layout={layout} onLayout={onLayout} top={checksBlock} />
@@ -315,9 +268,8 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
         {arrivo}
       </div>
 
-      <div className="grid g-row2">
+      <div className="grid g-home2">
         {conti}
-        {spese}
         {finanziamenti}
       </div>
     </>
