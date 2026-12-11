@@ -1,16 +1,21 @@
 // Ordine e riquadri nascosti della Home sul telefono, salvati per utente (uguali su ogni dispositivo).
-export const HOME_BLOCKS = ['mese', 'saldo', 'grafico', 'arrivo', 'conti', 'spese', 'finanziamenti']
+export const HOME_BLOCKS = ['puoi', 'mese', 'azioni', 'grafico', 'arrivo', 'recenti', 'spese']
 const KEY = 'tf-home'
+// Riquadri della Home di prima: "saldo" (cifra e pulsanti) è diventato "puoi spendere" e "pulsanti";
+// conti e finanziamenti non sono più riquadri (i conti scorrono in cima, i finanziamenti stanno in Andamento).
+const RENAMED = { saldo: ['puoi', 'azioni'], conti: [], finanziamenti: [] }
+const migrate = (list) => (Array.isArray(list) ? list.flatMap((id) => RENAMED[id] ?? [id]) : [])
 
 /** Rende valido un layout letto dal database o dal dispositivo: niente doppioni o nomi sconosciuti, i riquadri nuovi in fondo. */
-export function normalizeLayout(raw) {
-  const ok = (id) => HOME_BLOCKS.includes(id)
+export function normalizeLayout(raw, ids = HOME_BLOCKS) {
+  const ok = (id) => ids.includes(id)
   const order = []
-  for (const id of Array.isArray(raw?.order) ? raw.order : []) if (ok(id) && !order.includes(id)) order.push(id)
+  for (const id of migrate(raw?.order)) if (ok(id) && !order.includes(id)) order.push(id)
   // "mese" (spese vive) è arrivato dopo: chi aveva già un ordine salvato lo trova in cima, gli altri nuovi in fondo.
-  if (order.length && !order.includes('mese')) order.unshift('mese')
-  for (const id of HOME_BLOCKS) if (!order.includes(id)) order.push(id)
-  const hidden = HOME_BLOCKS.filter((id) => Array.isArray(raw?.hidden) && raw.hidden.includes(id))
+  if (order.length && ids.includes('mese') && !order.includes('mese')) order.unshift('mese')
+  for (const id of ids) if (!order.includes(id)) order.push(id)
+  const was = migrate(raw?.hidden)
+  const hidden = ids.filter((id) => was.includes(id))
   return { order, hidden }
 }
 

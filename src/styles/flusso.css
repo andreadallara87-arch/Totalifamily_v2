@@ -196,3 +196,10 @@
 .fl-editbox { margin: 0 0 8px; padding: 12px 14px; border-radius: 14px; background: var(--soft); }
 .fl-editbox .fl-due-h { margin-bottom: 6px; }
 .fl-add { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 8px; }
+
+/* Flusso spezzato in pagine diverse: il primo pezzo con un riquadro accanto, i prossimi movimenti a sinistra */
+.g-fl-top { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: stretch; }
+.g-fl-top > .card { min-width: 0; }
+.g-fl.next-first { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); }
+@media (max-width: 1180px) { .g-fl-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .g-fl.next-first { grid-template-columns: minmax(0, 1fr); } }

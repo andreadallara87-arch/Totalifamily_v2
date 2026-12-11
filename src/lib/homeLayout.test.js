@@ -7,9 +7,16 @@ test('senza layout salvato: ordine di sempre, niente nascosto', () => {
 })
 
 test('layout salvato: toglie doppioni e nomi sconosciuti, aggiunge i riquadri nuovi in fondo', () => {
-  const l = normalizeLayout({ order: ['spese', 'boh', 'spese', 'saldo'], hidden: ['conti', 'boh'] })
-  assert.deepEqual(l.order, ['mese', 'spese', 'saldo', 'grafico', 'arrivo', 'conti', 'finanziamenti'])
-  assert.deepEqual(l.hidden, ['conti'])
+  const l = normalizeLayout({ order: ['spese', 'boh', 'spese', 'grafico'], hidden: ['recenti', 'boh'] })
+  assert.deepEqual(l.order, ['mese', 'spese', 'grafico', 'puoi', 'azioni', 'arrivo', 'recenti'])
+  assert.deepEqual(l.hidden, ['recenti'])
+})
+
+test('Home di prima: "saldo" diventa puoi spendere e pulsanti, conti e finanziamenti non ci sono più', () => {
+  const l = normalizeLayout({ order: ['saldo', 'conti', 'grafico', 'spese', 'mese', 'arrivo', 'finanziamenti'], hidden: ['grafico', 'finanziamenti'] })
+  assert.deepEqual(l.order, ['puoi', 'azioni', 'grafico', 'spese', 'mese', 'arrivo', 'recenti'])
+  assert.deepEqual(l.hidden, ['grafico'])
+  assert.deepEqual(normalizeLayout({ order: ['saldo', 'mese'], hidden: ['saldo'] }).hidden, ['puoi', 'azioni'])
 })
 
 test('sposta tra i visibili lasciando i nascosti al loro posto', () => {
@@ -22,11 +29,11 @@ test('sposta tra i visibili lasciando i nascosti al loro posto', () => {
 
 test('nascondi e rimetti: torna in fondo', () => {
   const l = normalizeLayout(null)
-  const h = hideBlock(l, 'saldo')
-  assert.ok(!visibleBlocks(h).includes('saldo'))
-  const s = showBlock(h, 'saldo')
+  const h = hideBlock(l, 'puoi')
+  assert.ok(!visibleBlocks(h).includes('puoi'))
+  const s = showBlock(h, 'puoi')
   assert.deepEqual(s.hidden, [])
-  assert.equal(s.order.at(-1), 'saldo')
+  assert.equal(s.order.at(-1), 'puoi')
 })
 
 test('posizione di arrivo trascinando', () => {
@@ -37,7 +44,7 @@ test('posizione di arrivo trascinando', () => {
 })
 
 test('spese vive: chi aveva un ordine salvato le trova in cima, e restano dove le sposti', () => {
-  const l = normalizeLayout({ order: ['saldo', 'grafico', 'conti', 'spese', 'arrivo', 'finanziamenti'], hidden: ['grafico'] })
+  const l = normalizeLayout({ order: ['puoi', 'grafico', 'spese', 'arrivo'], hidden: ['grafico'] })
   assert.equal(l.order[0], 'mese')
   assert.deepEqual(l.hidden, ['grafico'])
   const moved = normalizeLayout(moveBlock(l, 'mese', 2))
