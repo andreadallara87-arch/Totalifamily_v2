@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cardStatements, cashAccountIds, cashflow, classify, instalments, paceEstimate, recurringPatterns, spendingSplit, statementPeriod, walletPlan } from './cashflow.js'
+import { cardStatements, cashAccountIds, cashflow, classify, skipAfterKey, skipMonthKey, instalments, paceEstimate, recurringPatterns, spendingSplit, statementPeriod, walletPlan } from './cashflow.js'
 
 const accounts = [
   { id: 'c', name: 'Conto', kind: 'conto', start_date: '2026-09-01', initial_balance: 100, overdraft: 500 },
@@ -238,4 +238,23 @@ test('una tantum: la tredicesima si aggiunge allo stipendio, non lo sostituisce;
   // Stipendio di dicembre cambiato: prende il posto della previsione.
   const changed = cashflow({ accounts, categories, txs: [...txs, tx('entrata', '2026-12-27', 2100, 'c', { category_id: 'stip', planned: true })], today })
   assert.deepEqual(changed.items.filter((i) => i.line === 'entrata:stip' && i.date.startsWith('2026-12')).map((i) => i.amount), [2100])
+})
+
+test('previsioni tolte: "non arriva" a un mese lo toglie solo lì, "non arriva più" finché non ne arriva una nuova', () => {
+  const stip = (r, m) => r.items.filter((i) => i.line === 'entrata:stip' && i.date.startsWith(m))
+  const base = cashflow({ accounts, categories, txs, today })
+  const dic = stip(base, '2026-12')[0]
+  assert.equal(dic.source, 'ricorrente')
+  assert.equal(dic.month, '2026-12')
+  // Solo dicembre.
+  const one = cashflow({ accounts, categories, txs, today, skipped: [skipMonthKey(dic.pattern, '2026-12')] })
+  assert.equal(stip(one, '2026-12').length, 0)
+  assert.equal(stip(one, '2027-01').length, 1)
+  // Tutte, finché l'ultima volta resta quella di novembre.
+  const all = [skipAfterKey(dic.pattern, dic.last)]
+  const stop = cashflow({ accounts, categories, txs, today, skipped: all })
+  assert.equal(stop.items.filter((i) => i.line === 'entrata:stip' && i.source === 'ricorrente').length, 0)
+  // Ne arriva una nuova: le previsioni tornano.
+  const back = cashflow({ accounts, categories, txs: [...txs, tx('entrata', '2026-11-09', 2000, 'c', { category_id: 'stip' })], today, skipped: all })
+  assert.ok(back.items.some((i) => i.line === 'entrata:stip' && i.source === 'ricorrente'))
 })

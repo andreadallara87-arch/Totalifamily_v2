@@ -12,7 +12,7 @@ import Lock from './pages/Lock.jsx'
 import NewMovement from './components/NewMovement.jsx'
 import CardSettings from './components/CardSettings.jsx'
 import { supabase } from './lib/supabase.js'
-import { loadAll, restoreTransaction, saveAppearance, saveHomeLayout, saveRecurring, saveSpendingLimit, updateTransaction } from './lib/data.js'
+import { loadAll, restoreTransaction, saveAppearance, saveHomeLayout, saveRecurring, saveSkippedForecasts, saveSpendingLimit, updateTransaction } from './lib/data.js'
 import { normalizeLayout, readLocalLayout, writeLocalLayout } from './lib/homeLayout.js'
 import { apply, readLocal } from './lib/appearance.js'
 import { todayRome } from './lib/calc.js'
@@ -188,6 +188,12 @@ export default function App() {
     writeLocalLayout(layout)
     saveHomeLayout(layout)
   }
+  // Previsioni del flusso di cassa tolte ("non arriva").
+  const onSkipped = async (list, message) => {
+    await saveSkippedForecasts(list)
+    setData((d) => ({ ...d, settings: { ...(d.settings || {}), skipped_forecasts: list } }))
+    showToast(message)
+  }
   const onIgnored = (list) => setData((d) => ({ ...d, settings: { ...(d.settings || {}), ignored_suggestions: list } }))
   // Movimento salvato da una pagina (non dalla schermata del nuovo movimento): per esempio il rimborso di una carta.
   const onTxSaved = (row, message, edited) => {
@@ -236,7 +242,7 @@ export default function App() {
   if (error) content = <section className="card pad"><h2 className="h">Non riesco a leggere i dati</h2><div className="sb">{error}</div></section>
   else if (!data) content = <section className="card pad"><div className="sb">Carico i tuoi dati…</div></section>
   else if (page === 'movimenti') content = <Movimenti data={data} today={today} onEdit={openEdit} />
-  else if (page === 'flusso') content = <Flusso data={data} today={today} onTxSaved={onTxSaved} onDeleted={onDeleted} onEditCard={setCardEd} onAccountSaved={onAccountSaved} onNew={openNew} />
+  else if (page === 'flusso') content = <Flusso data={data} today={today} onTxSaved={onTxSaved} onDeleted={onDeleted} onEditCard={setCardEd} onAccountSaved={onAccountSaved} onNew={openNew} onSkipped={onSkipped} />
   else if (page === 'spese') content = <Spese data={data} today={today} go={go} onEdit={openEdit} onAssets={onAssets} showToast={showToast} onLimit={onLimit} />
   else if (page === 'patrimonio') content = <Patrimonio data={data} today={today} go={go} onAssets={onAssets} showToast={showToast} onEditCard={setCardEd} />
   else if (page === 'ricorrenti') content = <Ricorrenti data={data} today={today} onRuleSaved={onRuleSaved} onRuleDeleted={onRuleDeleted} onIgnored={onIgnored} />

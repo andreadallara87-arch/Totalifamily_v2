@@ -22,12 +22,21 @@ export function cashAccountIds(accounts, txs) {
   return new Set(accounts.filter((a) => a.kind === 'conto' && !a.wallet && (cents(a.initial_balance) >= 0 || used.has(a.id))).map((a) => a.id))
 }
 
-function context({ accounts, categories, txs, today, rules = [] }) {
+function context({ accounts, categories, txs, today, rules = [], skipped = [] }) {
   const cash = cashAccountIds(accounts, txs)
   const accById = new Map(accounts.map((a) => [a.id, a]))
   const catsById = new Map(categories.map((c) => [c.id, c]))
-  return { accounts, txs, today, cash, accById, catsById, rules }
+  return { accounts, txs, today, cash, accById, catsById, rules, skipped: new Set(skipped || []) }
 }
+
+/**
+ * Previsioni "come l'ultima volta" che non arriveranno, salvate in `user_settings.skipped_forecasts`:
+ * `schema|AAAA-MM` toglie solo quel mese; `schema|dopo:AAAA-MM-GG` le toglie tutte finché l'ultima volta
+ * resta quella del giorno indicato (se ne arriva una nuova, le previsioni tornano da sole).
+ */
+export const skipMonthKey = (pattern, month) => `${pattern}|${month}`
+export const skipAfterKey = (pattern, last) => `${pattern}|dopo:${last}`
+const isSkipped = (ctx, p, month) => ctx.skipped.has(skipMonthKey(p.pattern, month)) || ctx.skipped.has(skipAfterKey(p.pattern, p.last))
 
 const outGroup = (acc) => (acc?.wallet ? 'borsellino' : acc?.kind === 'finanziamento' ? 'rate' : acc?.kind === 'carta_revolv' ? 'carte' : 'debiti')
 const isAutoLoan = (a) => a && a.kind === 'finanziamento' && a.auto_instalment && Number(a.instalment) > 0 && !a.archived
@@ -273,13 +282,13 @@ export function expectedItems(ctx, until, payments = null, wallets = null) {
   }
   for (const p of patterns) {
     for (let m = ym(today); m <= ym(until); m = addMonths(m, 1)) {
-      if (seen.has(`${p.pattern}|${m}`)) continue
+      if (seen.has(`${p.pattern}|${m}`) || isSkipped(ctx, p, m)) continue
       // Una carta addebita nel suo giorno, se è indicato; il resto nel giorno dell'ultima volta.
       let date = dateInMonth(m, (revolving(p) && ctx.accById.get(p.accountId)?.instalment_day) || p.day)
       if (date <= today) date = addDays(today, 1)
       if (ym(date) !== m || date > until) continue
       const rule = ruleFor.get(p.pattern)
-      const it = { date, dir: p.dir, group: p.group, line: p.line, rootId: p.rootId, accountId: p.accountId, fromId: p.fromId, amount: p.amount, source: 'ricorrente', tpl: rule ? ruleTemplate(rule) : { ...p.tpl, recurring_id: null } }
+      const it = { date, dir: p.dir, group: p.group, line: p.line, rootId: p.rootId, accountId: p.accountId, fromId: p.fromId, amount: p.amount, source: 'ricorrente', pattern: p.pattern, last: p.last, month: m, hasRule: !!rule, tpl: rule ? ruleTemplate(rule) : { ...p.tpl, recurring_id: null } }
       items.push(repayment(it, p, m, null))
     }
   }
@@ -385,8 +394,8 @@ function addToMonth(mo, it, part) {
  * `ahead`: per quanti mesi guardare avanti. `payments`: rimborsi delle carte che si stanno provando (vedi `expectedItems`).
  * `wallets`: ricariche al mese dei borsellini che si stanno provando, `{ [idBorsellino]: importo }` (vedi `walletPlan`).
  */
-export function cashflow({ accounts, categories, txs, today, ahead = 3, back = 3, payments = null, wallets = null, rules = [] }) {
-  const ctx = context({ accounts, categories, txs, today, rules })
+export function cashflow({ accounts, categories, txs, today, ahead = 3, back = 3, payments = null, wallets = null, rules = [], skipped = [] }) {
+  const ctx = context({ accounts, categories, txs, today, rules, skipped })
   const cur = ym(today)
   const firstMonth = [addMonths(cur, -back), firstFullMonth(ctx)].sort()[1]
   const lastMonth = addMonths(cur, ahead)
