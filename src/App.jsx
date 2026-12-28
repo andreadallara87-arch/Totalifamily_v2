@@ -9,10 +9,9 @@ import Impostazioni from './pages/Impostazioni.jsx'
 import Login from './pages/Login.jsx'
 import Lock from './pages/Lock.jsx'
 import NewMovement from './components/NewMovement.jsx'
-import BalanceSettings from './components/BalanceSettings.jsx'
 import CardSettings from './components/CardSettings.jsx'
 import { supabase } from './lib/supabase.js'
-import { deleteTransaction, loadAll, restoreTransaction, saveAppearance, saveHomeLayout, saveRecurring, saveSkippedForecasts, saveSpendingLimit, updateAccount, updateTransaction } from './lib/data.js'
+import { loadAll, restoreTransaction, saveAppearance, saveHomeLayout, saveRecurring, saveSkippedForecasts, saveSpendingLimit, updateTransaction } from './lib/data.js'
 import { normalizeLayout, readLocalLayout, writeLocalLayout } from './lib/homeLayout.js'
 import { apply, readLocal } from './lib/appearance.js'
 import { todayRome } from './lib/calc.js'
@@ -62,7 +61,6 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const [entry, setEntry] = useState(null)
   const [cardEd, setCardEd] = useState(null)
-  const [balEd, setBalEd] = useState(null)
   const toastTimer = useRef(null)
   // Bloccata a ogni apertura; si sblocca con Face ID/password. Dopo un accesso appena fatto dalla schermata di login resta aperta.
   const [locked, setLocked] = useState(true)
@@ -206,31 +204,6 @@ export default function App() {
     setCardEd(null)
     showToast(text || `Dati di ${acc.name} salvati.`)
   }
-  // Saldo, disponibile o fido corretti a mano: con "Annulla" torna tutto com'era.
-  const onBalanceSaved = ({ before, account: acc, tx }) => {
-    const put = (d, a, txs) => ({ ...d, accounts: a ? d.accounts.map((x) => (x.id === a.id ? a : x)) : d.accounts, txs })
-    setData((d) => put(d, acc, tx ? insertByDate(d.txs, tx) : d.txs))
-    setBalEd(null)
-    showToast(tx ? `Saldo di ${before.name} aggiornato.` : `Fido di ${before.name} aggiornato.`, {
-      label: 'Annulla',
-      run: async () => {
-        setToast(null)
-        try {
-          if (tx) {
-            await deleteTransaction(tx.id)
-            setData((d) => put(d, null, d.txs.filter((t) => t.id !== tx.id)))
-          }
-          if (acc) {
-            const old = await updateAccount(before.id, { overdraft: before.overdraft })
-            setData((d) => put(d, old, d.txs))
-          }
-          showToast('Correzione annullata.')
-        } catch (e) {
-          showToast(`Non sono riuscito ad annullare: ${e?.message || 'errore sconosciuto'}.`)
-        }
-      },
-    })
-  }
   const onCategorySaved = (cat, created) => {
     setData((d) => ({ ...d, categories: upsertCategory(d.categories, cat) }))
     showToast(created ? `Categoria ${cat.name} creata.` : 'Categoria salvata.')
@@ -267,7 +240,7 @@ export default function App() {
   let content
   if (error) content = <section className="card pad"><h2 className="h">Non riesco a leggere i dati</h2><div className="sb">{error}</div></section>
   else if (!data) content = <section className="card pad"><div className="sb">Carico i tuoi dati…</div></section>
-  else if (page === 'movimenti') content = <Movimenti data={data} today={today} onEdit={openEdit} accountHeader onEditCard={setCardEd} onEditBalance={setBalEd} />
+  else if (page === 'movimenti') content = <Movimenti data={data} today={today} onEdit={openEdit} accountHeader onEditCard={setCardEd} />
   else if (page === 'flusso') content = <FlussoCassa data={data} today={today} onTxSaved={onTxSaved} onDeleted={onDeleted} onEditCard={setCardEd} onAccountSaved={onAccountSaved} onNew={openNew} onSkipped={onSkipped} onRuleSaved={onRuleSaved} onRuleDeleted={onRuleDeleted} onIgnored={onIgnored} />
   else if (page === 'andamento') content = <AndamentoPage views={VIEWS} data={data} today={today} go={go} onEdit={openEdit} onAssets={onAssets} showToast={showToast} onLimit={onLimit} onTxSaved={onTxSaved} onDeleted={onDeleted} onEditCard={setCardEd} />
   else if (page === 'impostazioni') content = <Impostazioni data={data} session={session} look={look} setLook={setLook} onCategorySaved={onCategorySaved} onCategoryDeleted={onCategoryDeleted} />
@@ -339,7 +312,6 @@ export default function App() {
       </nav>
       {entry && data && <NewMovement key={entry.tx?.id || 'nuovo'} data={data} today={today} initialKind={entry.kind} tx={entry.tx} preset={entry.preset} onClose={closeNew} onSaved={onSaved} onDeleted={onDeleted} onCategorySaved={onCategorySaved} />}
       {cardEd && data && <CardSettings key={cardEd.id} account={cardEd} onClose={() => setCardEd(null)} onSaved={onAccountSaved} />}
-      {balEd && data && <BalanceSettings key={balEd.id} account={balEd} data={data} today={today} onClose={() => setBalEd(null)} onSaved={onBalanceSaved} />}
       {toast && (
         <div className="toast" role="status">
           <span>{toast.text}</span>

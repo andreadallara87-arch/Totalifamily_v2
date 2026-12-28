@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import PhoneHome from '../components/PhoneHome.jsx'
 import useWide from '../lib/useWide.js'
+import BalanceToggle from '../components/BalanceToggle.jsx'
+import { hasOverdraft } from '../lib/shownBalance.js'
 import Icon from '../components/Icon.jsx'
 import Money from '../components/Money.jsx'
 import Donut, { DONUT_COLORS } from '../components/Donut.jsx'
@@ -175,13 +177,20 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
     </a>
   )
   const contoTile = m.main && (
-    <a className="card kpi kpi-link" href={`#/movimenti?conto=${m.main.id}`} onClick={() => window.scrollTo(0, 0)}>
-      <div className="kpi-h"><span className="mute">{m.main.name}</span><Icon name="right" size={18} /></div>
-      <Money className="kpi-big" value={m.mainBal} />
+    <div className="card kpi kpi-link">
+      <a className="kpi-h cover" href={`#/movimenti?conto=${m.main.id}`} onClick={() => window.scrollTo(0, 0)}><span className="mute">{m.main.name}</span><Icon name="right" size={18} /></a>
+      <BalanceToggle account={m.main} balance={m.mainBal} className="kpi-tog">
+        {(value, available) => (
+          <>
+            <Money className="kpi-big" value={value} />
+            {hasOverdraft(m.main) && <span className="bal-lbl"><Icon name="swap" size={14} />{available ? 'Saldo disponibile' : 'Saldo'}</span>}
+          </>
+        )}
+      </BalanceToggle>
       {overdraft > 0 && <div className="track" style={{ margin: '6px 0 4px' }}><i style={{ width: `${used * 100}%` }} /></div>}
       <div className="kpi-lead">{overdraft > 0 ? `Fido di ${euro(overdraft, { decimals: false })} usato al ${Math.round(used * 100)}%` : 'saldo del conto'}</div>
       <div className="sb kpi-foot">{euro(diff, { sign: true })} sul conto da inizio mese</div>
-    </a>
+    </div>
   )
   const recent = <RecentCard data={data} today={today} onEdit={onEdit} count={6} />
   // Prima i conti, poi le carte, poi i debiti (il Rotativo, che riceve solo giroconti, sta coi finanziamenti).
@@ -192,11 +201,20 @@ export default function Home({ data, today, go, onNew, onEdit, onConfirm, onLimi
       {[...m.wallets].sort((x, y) => rank(x) - rank(y)).concat(m.loans).map((a) => {
         const v = accountVisual(a)
         return (
-          <a key={a.id} className="acc-tile" href={`#/movimenti?conto=${a.id}`} onClick={() => window.scrollTo(0, 0)}>
-            <span className={`chip sm ${v.chip}`}><Icon name={v.icon} size={18} /></span>
-            <span className="nm">{a.name}</span>
-            <Money className="am" value={m.balance(a.id)} />
-          </a>
+          <div key={a.id} className="acc-tile">
+            <a className="cover" href={`#/movimenti?conto=${a.id}`} onClick={() => window.scrollTo(0, 0)}>
+              <span className={`chip sm ${v.chip}`}><Icon name={v.icon} size={18} /></span>
+              <span className="nm">{a.name}</span>
+            </a>
+            <BalanceToggle account={a} balance={m.balance(a.id)}>
+              {(value, available) => (
+                <>
+                  <Money className="am" value={value} />
+                  {hasOverdraft(a) && <span className="bal-lbl"><Icon name="swap" size={12} />{available ? 'disponibile' : 'saldo'}</span>}
+                </>
+              )}
+            </BalanceToggle>
+          </div>
         )
       })}
     </div>
