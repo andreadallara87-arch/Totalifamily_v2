@@ -6,6 +6,7 @@
 // I "conti" sono i conti correnti e simili. Carte, finanziamenti e debiti come un prestito rotativo stanno fuori:
 // una spesa con la carta esce dai conti solo quando paghi la carta, una rata esce intera (capitale e interessi).
 import { addDays, addMonths, balancesAt, cents, dateInMonth, daysBetween, fromCents, rootCategory, ym } from './calc.js'
+import { isAlignment } from './align.js'
 import { doneInMonth, occurrences } from './recurring.js'
 
 const endOf = (m) => dateInMonth(m, 31)
@@ -15,10 +16,11 @@ const sortByDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)
 /**
  * Conti che contano come soldi disponibili. Un conto in rosso dall'inizio che riceve solo giroconti
  * (per esempio un prestito rotativo che stai restituendo) conta come debito, non come conto.
+ * Una correzione a mano del saldo non cambia questa regola.
  */
 export function cashAccountIds(accounts, txs) {
   const used = new Set()
-  for (const t of txs) if (t.kind !== 'giroconto') used.add(t.account_id)
+  for (const t of txs) if (t.kind !== 'giroconto' && !isAlignment(t)) used.add(t.account_id)
   return new Set(accounts.filter((a) => a.kind === 'conto' && !a.wallet && (cents(a.initial_balance) >= 0 || used.has(a.id))).map((a) => a.id))
 }
 
