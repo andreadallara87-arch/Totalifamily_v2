@@ -120,7 +120,7 @@ function FilterPanel({ f, set, accounts, categories, minMonth, maxMonth, today }
   )
 }
 
-export default function Movimenti({ data, today, onEdit, accountHeader = false, onEditCard }) {
+export default function Movimenti({ data, today, onEdit, accountHeader = false, onEditCard, onEditBalance }) {
   const wide = useWide()
   const { accounts, categories, txs } = data
   const [f, setF] = useState(() => filtersFromQuery(queryOf(), today))
@@ -254,7 +254,7 @@ export default function Movimenti({ data, today, onEdit, accountHeader = false, 
   )
 
   const one = accountHeader && f.accounts.length === 1 ? accById.get(f.accounts[0]) : null
-  const head = one ? <AccountHeader account={one} data={data} today={today} onEditCard={onEditCard} /> : null
+  const head = one ? <AccountHeader account={one} data={data} today={today} onEditCard={onEditCard} onEditBalance={onEditBalance} /> : null
 
   if (wide) {
     return (

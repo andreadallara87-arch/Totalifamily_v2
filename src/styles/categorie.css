@@ -73,6 +73,11 @@
 .ce-row select option { background: var(--cardsolid); color: var(--ink); }
 .ce-money { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--mute); }
 .ce-money input { width: 130px; height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; text-align: right; outline: none; }
+.bs-money input { width: 140px; font-variant-numeric: tabular-nums; }
+.bs-sign { width: 44px; height: 44px; flex: none; border-radius: 14px; border: 1px solid var(--line); background: var(--soft); color: var(--pos); font-size: 20px; font-weight: 700; }
+.bs-sign.neg { color: var(--warn); }
+.bs-diff { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 16px; background: var(--soft); font-size: 13.5px; line-height: 19px; color: var(--mute); }
+.bs-diff b { font-size: 18px; line-height: 24px; color: var(--ink); }
 .ce-tints { display: flex; flex-wrap: wrap; gap: 10px; }
 .ce-tint { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px var(--line); }
 .ce-tint.on { box-shadow: 0 0 0 2px var(--sheet, var(--cardsolid)), 0 0 0 4px currentColor; }
