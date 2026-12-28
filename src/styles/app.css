@@ -198,6 +198,12 @@ a.row.tap { color: inherit; text-decoration: none; }
 .accnav-i { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px 0 12px; border-radius: 12px; color: var(--ink); text-decoration: none; font-size: 14px; }
 .accnav-i:hover { background: var(--soft); }
 .accnav-i.on { background: rgba(var(--rgb), .16); font-weight: 600; }
+.accnav-i > a { flex: 1; min-width: 0; min-height: 30px; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.accnav-i .baltog { min-height: 30px; padding: 0 6px; margin-right: -6px; border-radius: 8px; white-space: nowrap; }
+.accnav-i .baltog:hover { background: rgba(var(--rgb), .16); }
+.accnav-i .baltog { text-align: right; }
+.accnav-i .baltog .am { display: block; }
+.accnav-i small { display: block; font-size: 11px; line-height: 13px; font-weight: 400; padding-bottom: 2px; }
 .accnav-i .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .accnav-i .am { font-size: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .accnav-i .am.pos { color: var(--pos); }
@@ -218,14 +224,18 @@ a.row.tap { color: inherit; text-decoration: none; }
 .g-home3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 
 .acc-head { padding: 22px 24px; display: flex; align-items: center; gap: 18px; }
-.acc-nums { display: flex; flex-wrap: wrap; gap: 4px 36px; text-align: left; color: inherit; border-radius: 14px; padding: 4px 8px; margin: 2px -8px; }
-.acc-nums:hover { background: var(--soft); }
-.acc-nums > span { display: block; }
-.acc-nums small { display: block; font-size: 12.5px; line-height: 16px; color: var(--mute); }
 .acc-head-txt { flex: 1; min-width: 0; }
 .acc-big { display: block; font-size: 40px; line-height: 46px; font-weight: 700; letter-spacing: -0.03em; margin: 2px 0 4px; }
 
 .acc-strip { display: none; }
+/* Cifra che alterna saldo e disponibile. Sta sopra il collegamento che copre il resto del riquadro. */
+.baltog { position: relative; z-index: 1; text-align: left; color: inherit; }
+.bal-lbl { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; line-height: 18px; color: var(--acct); }
+.cover { color: inherit; text-decoration: none; }
+.cover::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.acc-tog, .kpi-tog { display: block; align-self: flex-start; }
+.kpi, .acc-tile { position: relative; }
+.kpi-tog .kpi-big { display: block; }
 @media (max-width: 1180px) {
   .side { width: 232px; }
   .accnav-i .chip { display: none; }
@@ -239,6 +249,11 @@ a.row.tap { color: inherit; text-decoration: none; }
   .acc-strip { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 4px; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .acc-strip::-webkit-scrollbar { display: none; }
   .acc-tile { flex: none; width: 138px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); color: inherit; text-decoration: none; }
+  .acc-tile > .cover { display: flex; flex-direction: column; gap: 6px; }
+  .acc-tile > .cover::after { border-radius: 20px; }
+  .acc-tile > .baltog { margin: -4px -14px -12px; padding: 4px 14px 12px; }
+  .acc-tile .am { display: block; text-align: left; }
+  .acc-tile .bal-lbl { font-size: 12px; line-height: 16px; }
   .acc-tile .nm { font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .acc-tile .am { font-size: 17px; font-weight: 700; white-space: nowrap; }
   .g-kpi, .g-home3 { grid-template-columns: minmax(0, 1fr); }
@@ -246,10 +261,6 @@ a.row.tap { color: inherit; text-decoration: none; }
   .kpi-big { font-size: 38px; line-height: 44px; }
   .acc-head { padding: 16px 17px; align-items: flex-start; flex-wrap: wrap; }
   .acc-big { font-size: 32px; line-height: 38px; }
-  .acc-nums { gap: 4px 16px; }
-  .acc-nums .acc-big { font-size: 21px; line-height: 28px; white-space: nowrap; }
-  .acc-head.bal .acc-head-txt { flex-basis: calc(100% - 68px); }
-  .acc-head.bal > .btn { width: 100%; justify-content: center; }
 }
 .side > * { flex-shrink: 0; }
 .kpi-note { margin-top: 12px; border-radius: 14px; background: var(--soft); padding: 10px 12px; font-size: 13px; line-height: 18px; }

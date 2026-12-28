@@ -1,3 +1,4 @@
+import BalanceToggle from './BalanceToggle.jsx'
 import Icon from './Icon.jsx'
 import { balancesAt, fromCents } from '../lib/calc.js'
 import { cashAccountIds } from '../lib/cashflow.js'
@@ -8,7 +9,8 @@ const GROUPS = [['conti', 'Conti'], ['carte', 'Carte'], ['debiti', 'Finanziament
 
 /**
  * I conti sempre a vista nella colonna di sinistra (sul computer), con il saldo.
- * Toccando un conto si aprono i suoi movimenti; in fondo il patrimonio netto (beni compresi).
+ * Toccando un conto si aprono i suoi movimenti; toccando la cifra di un conto con fido si passa da saldo
+ * a saldo disponibile (i totali restano sui saldi). In fondo il patrimonio netto (beni compresi).
  */
 export default function AccountsNav({ data, today, active, netOn }) {
   const { accounts, txs } = data
@@ -32,11 +34,15 @@ export default function AccountsNav({ data, today, active, netOn }) {
               const v = accountVisual(a)
               const val = b(a.id)
               return (
-                <a key={a.id} href={`#/movimenti?conto=${a.id}`} className={`accnav-i${active === a.id ? ' on' : ''}`} onClick={() => window.scrollTo(0, 0)}>
-                  <span className={`chip xs ${v.chip}`}><Icon name={v.icon} size={14} /></span>
-                  <span className="nm">{a.name}</span>
-                  <span className={`am${val > 0 ? ' pos' : ''}`}>{euro(val, { decimals: false })}</span>
-                </a>
+                <div key={a.id} className={`accnav-i${active === a.id ? ' on' : ''}`}>
+                  <a href={`#/movimenti?conto=${a.id}`} onClick={() => window.scrollTo(0, 0)}>
+                    <span className={`chip xs ${v.chip}`}><Icon name={v.icon} size={14} /></span>
+                    <span className="nm">{a.name}</span>
+                  </a>
+                  <BalanceToggle account={a} balance={val}>
+                    {(value, available) => <><span className={`am${value > 0 ? ' pos' : ''}`}>{euro(value, { decimals: false })}</span>{available && <small className="mute">disponibile</small>}</>}
+                  </BalanceToggle>
+                </div>
               )
             })}
           </div>
