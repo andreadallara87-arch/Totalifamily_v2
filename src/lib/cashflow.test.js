@@ -258,3 +258,17 @@ test('previsioni tolte: "non arriva" a un mese lo toglie solo lì, "non arriva p
   const back = cashflow({ accounts, categories, txs: [...txs, tx('entrata', '2026-11-09', 2000, 'c', { category_id: 'stip' })], today, skipped: all })
   assert.ok(back.items.some((i) => i.line === 'entrata:stip' && i.source === 'ricorrente'))
 })
+
+test('una regola ricorrente vale più della previsione "come l\'ultima volta", anche se era stata tolta', () => {
+  const cats = [...categories, { id: 'bonus', name: 'Bonus', kind: 'entrata', parent_id: null }]
+  // A novembre due entrate nella stessa categoria: la previsione dalla storia le sommerebbe (720 + 411).
+  const more = [...txs, tx('entrata', '2026-10-21', 411, 'c', { category_id: 'bonus' }), tx('entrata', '2026-11-03', 720, 'c', { category_id: 'bonus' }), tx('entrata', '2026-11-05', 411, 'c', { category_id: 'bonus' })]
+  const rule = { id: 'r1', name: 'Assegno', kind: 'entrata', account_id: 'c', category_id: 'bonus', amount: 411, calc: 'fisso', day: 21, every_months: 1, next_date: '2026-12-21', active: true, check_mode: true }
+  const bonus = (r) => r.items.filter((i) => i.line === 'entrata:bonus').map((i) => [i.date, i.amount, i.ruleId])
+  const skipped = [skipMonthKey('e|c|bonus', '2026-12')]
+  const expected = [['2026-12-21', 411, 'r1'], ['2027-01-21', 411, 'r1'], ['2027-02-21', 411, 'r1']]
+  assert.deepEqual(bonus(cashflow({ accounts, categories: cats, txs: more, today, rules: [rule], skipped })), expected)
+  assert.deepEqual(bonus(cashflow({ accounts, categories: cats, txs: more, today, rules: [rule] })), expected)
+  // Regola in pausa: torna la previsione dalla storia, con i mesi tolti.
+  assert.deepEqual(bonus(cashflow({ accounts, categories: cats, txs: more, today, rules: [{ ...rule, active: false }], skipped })).map((x) => x[0]), ['2027-01-05', '2027-02-05'])
+})
