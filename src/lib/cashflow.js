@@ -272,15 +272,17 @@ export function expectedItems(ctx, until, payments = null, wallets = null) {
   }
   items.push(...instalments(ctx, until))
   items.push(...cardStatements(ctx, until))
-  // Se una regola ricorrente fa lo stesso movimento di una previsione "come l'ultima volta", cambiando l'importo
-  // si inserisce il movimento della regola (così il giorno della regola non se ne aggiunge un altro).
+  // Una regola ricorrente vale più di una previsione "come l'ultima volta" dello stesso movimento: importo e giorno sono
+  // i suoi, anche se quella previsione era stata tolta. Fanno eccezione le carte con interessi, che hanno un rimborso da
+  // provare: resta la previsione, e cambiando l'importo si inserisce il movimento della regola.
   const ruleFor = new Map()
   for (const r of ctx.rules || []) {
     if (!r.active || r.calc !== 'fisso') continue
     const c = classify({ ...r, date: today }, ctx)
     if (c?.pattern && !ruleFor.has(c.pattern)) ruleFor.set(c.pattern, r)
   }
-  for (const p of patterns) {
+  const guessed = patterns.filter((p) => revolving(p) || !ruleFor.has(p.pattern))
+  for (const p of guessed) {
     for (let m = ym(today); m <= ym(until); m = addMonths(m, 1)) {
       if (seen.has(`${p.pattern}|${m}`) || isSkipped(ctx, p, m)) continue
       // Una carta addebita nel suo giorno, se è indicato; il resto nel giorno dell'ultima volta.
@@ -293,7 +295,7 @@ export function expectedItems(ctx, until, payments = null, wallets = null) {
     }
   }
   // Movimenti ricorrenti con importo fisso che le previsioni qui sopra non coprono già (per esempio le spese fisse dai conti).
-  const known = new Set(patterns.map((p) => p.pattern))
+  const known = new Set(guessed.map((p) => p.pattern))
   for (const r of ctx.rules || []) {
     if (!r.active || r.calc !== 'fisso') continue
     const c = classify({ ...r, date: today }, ctx)
